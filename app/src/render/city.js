@@ -69,6 +69,11 @@ export class CityRenderer extends StyleRenderer {
     this.night = 0;
     this.paper = [1, 1, 1, 1];
     this.paperRgb = [1, 1, 1];
+    this.shadeTint = [0.54, 0.52, 0.72];     // the shadow's tint: purple-grey by day, paler moonlight at night
+    this.cloudLow = [0.905, 0.905, 0.895];   // the clouds' shaded belly and lit top, day and night
+    this.cloudHigh = [0.985, 0.985, 0.965];
+    this.lights = new Float32Array(72 * 4);  // what the water answers at night: lamps, then beacons
+    this.lightCount = 0;
     this.cloud = 1;                      // the fair-weather scattering is always about; rain sets 2, a clear sky 0
     this.rain = 0;                       // 1 while it rains: no sun shadow, thicker haze, wet roads, dashes in the frame
     this.sky = 0;                        // 1 to draw the bands of sky behind the island (?sky=1)
@@ -111,6 +116,7 @@ export class CityRenderer extends StyleRenderer {
     this.window = place('window_dark');
     this.wood = place('wood_dark');
     this.red = place('temple_red');
+    this.beaconRed = place('brand_red');                 // the towers' aviation lights
     this.awning = place('awning_green');
     this.shutter = place('asphalt_light');
     this.mark = place('road_mark');
@@ -160,6 +166,7 @@ export class CityRenderer extends StyleRenderer {
       .set('uShadowDepth', this.light.depth)
       .set('uShadowOn', this.shadowOn)
       .set('uShadowBias', this.shadowBias)
+      .set('uShadeTint', this.shadeTint)
       .set('uBare', this.bare)
       .set('uSnow', this.snow)
       .set('uSnowColour', this.snowColour)
@@ -210,6 +217,14 @@ export class CityRenderer extends StyleRenderer {
     const v = hex(def.paper);
     this.paper = [v[0], v[1], v[2], 1];
     this.paperRgb = [v[0], v[1], v[2]];
+    // 夜里的影子是月光画的：淡一些，也不那么紫
+    this.shadeTint = def.night > 0.75 ? [0.70, 0.71, 0.82] : [0.54, 0.52, 0.72];
+    // 云的肚与顶随时刻：夜里是一层墨蓝上的一点灰
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const dayLow = [0.905, 0.905, 0.895], dayHigh = [0.985, 0.985, 0.965];
+    const nightLow = [0.13, 0.15, 0.21], nightHigh = [0.19, 0.21, 0.28];
+    this.cloudLow = dayLow.map((c, k) => lerp(c, nightLow[k], def.night));
+    this.cloudHigh = dayHigh.map((c, k) => lerp(c, nightHigh[k], def.night));
     if (def.sky) {
       this.skyTop = hex(def.sky.top);
       this.skyHorizon = hex(def.sky.horizon);
@@ -231,9 +246,10 @@ export class CityRenderer extends StyleRenderer {
     const tiles = district && world.overview ? (walking
       ? world.visibleAround(city, 1500).map(d => world.tiles.get(`${d.tx}_${d.ty}`)).filter(Boolean)
       : this.visibleTiles(world)) : [];
-    // shadows belong to the district tier: farther out they are smaller than a pixel
+    // shadows belong to the district tier: farther out they are smaller than a pixel. Night keeps them:
+    // the moon draws them with its own paler tint (uShadeTint), and a lit city needs its shadows
     this.drawn = { tiles: tiles.length, triangles: 0, trees: 0, landmarks: 0 };
-    this.shadowOn = district && shadows && world.overview && this.night < 0.8 && !this.rain && (walking || city.scale >= SHADOW_SCALE) ? 1 : 0;
+    this.shadowOn = district && shadows && world.overview && !this.rain && (walking || city.scale >= SHADOW_SCALE) ? 1 : 0;
     const life = district && world.overview && (walking || city.scale >= LIFE_SCALE);
     if (life) this.updateLife(tiles);
     if (this.shadowOn) this.castShadows(tiles, life && (walking || city.scale >= CAR_SCALE));   // changes the framebuffer and the colour masks; the scene sets its own
@@ -268,10 +284,20 @@ export class CityRenderer extends StyleRenderer {
     // the ground's own seams: kerbs, banks, the edges of paths (city-side; the reference scene has none)
     this.fullscreen('seams', flip(picFbo), { uColor: picTex, uClass: frame.class }, { uSnow: this.snow });
     picFbo = flip(picFbo); picTex = texOf(picFbo);
+    // the clouds' bodies, on the paper and the sky only — the city keeps the cloud off itself
+    this.fullscreen('clouds', flip(picFbo), { uColor: picTex, uClass: frame.class },
+      { uTime: this.time, uCloud: this.cloud, uLow: this.cloudLow, uHigh: this.cloudHigh });
+    picFbo = flip(picFbo); picTex = texOf(picFbo);
     if (this.night > 0.2 && this.lampCount > 0) {
       // the pools the street lamps cast on the ground
       this.fullscreen('lampLight', flip(picFbo), { uColor: picTex, uClass: frame.class },
         { uLamps: this.lampHeads, uLampCount: this.lampCount, uNight: this.night });
+      picFbo = flip(picFbo); picTex = texOf(picFbo);
+    }
+    if (this.night > 0.4 && this.lightCount > 0) {
+      // the lights doubled in the water
+      this.fullscreen('glints', flip(picFbo), { uColor: picTex, uClass: frame.class },
+        { uLights: this.lights, uCount: this.lightCount, uNight: this.night });
       picFbo = flip(picFbo); picTex = texOf(picFbo);
     }
     if (!edges) return picFbo;
@@ -439,7 +465,38 @@ export class CityRenderer extends StyleRenderer {
     if (withTrees) this.drawTrees(tiles);
     if (city.scale >= BRAND_SCALE) this.drawBrands(tiles);
     if (withLife) this.drawLife();
+    if (this.night > 0.4 && (this.walkActive() || city.scale >= 0.5)) this.drawBeacons();
     gl.bindVertexArray(null);
+  }
+
+  // the towers' aviation lights: a red glow at the top of every hand-built landmark tall enough to
+  // want one, blinking a second on, a second and a half off. Built once; the towers do not move
+  drawBeacons() {
+    const { gl } = this;
+    if (this.beacons === undefined) {
+      const data = [];
+      this.beaconList = [];
+      for (const landmark of this.landmarks) {
+        if (!landmark.clear) continue;                     // only the hand-built ones; groundAt may not know the rest
+        for (const part of landmark.parts) {
+          if (part.top < 40) continue;
+          const ground = this.groundAt ? this.groundAt(part.x, part.y) : 0;
+          const z = ground - part.bed + part.top;
+          data.push(part.x, part.y, z, 1, 0, 0.24, 0.24, 0.9, this.beaconRed ?? 0, this.beaconRed ?? 0, 19, 0);
+          this.beaconList.push([part.x, part.y, z + 0.9]);
+        }
+      }
+      this.beaconCount = data.length / RECORD;
+      this.beacons = data.length ? this.lifeMeshOf(new Float32Array(data)) : null;
+    }
+    if (!this.beacons) return;
+    const boxes = this.programs.lifeBoxes.use();
+    this.applyCamera(boxes);
+    boxes.set('uWindow', this.window).set('uOffset', [0, 0]).set('uTime', this.time);
+    gl.bindVertexArray(this.beacons.vao);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, this.beaconCount);
+    gl.bindVertexArray(null);
+    this.drawn.beacons = this.beaconList.length;
   }
 
   // every part of a landmark that can be in view, with the height of the ground it stands on less what
@@ -575,7 +632,7 @@ export class CityRenderer extends StyleRenderer {
     const { gl, city } = this;
     const boxes = this.programs.lifeBoxes.use();
     this.applyCamera(boxes);
-    boxes.set('uWindow', this.window);
+    boxes.set('uWindow', this.window).set('uTime', this.time);
     let drawn = 0, lit = 0;
     for (const tile of tiles) {
       if (!tile.paths) continue;
@@ -754,12 +811,27 @@ export class CityRenderer extends StyleRenderer {
   updateLife(tiles) {
     const { gl, city, W, H } = this;
     const walking = this.walkActive();
-    const which = walking ? { cars: true, boats: true, lake: true, people: true, lamps: true, lit: this.night > 0.4, rain: this.rain > 0.5 }
-      : { cars: city.scale >= CAR_SCALE, boats: true, lake: city.scale >= LAKE_BOAT_SCALE, people: city.scale >= PERSON_SCALE, lamps: city.scale >= 1.1, lit: this.night > 0.4, rain: this.rain > 0.5 };
+    // heads: at night the lamps' glowing heads alone, from far enough out that a pole would be a mystery
+    const which = walking ? { cars: true, boats: true, lake: true, people: true, lamps: true, heads: true, lit: this.night > 0.4, rain: this.rain > 0.5 }
+      : { cars: city.scale >= CAR_SCALE, boats: true, lake: city.scale >= LAKE_BOAT_SCALE, people: city.scale >= PERSON_SCALE,
+          lamps: city.scale >= 1.1, heads: this.night > 0.4 && city.scale >= 0.4, lit: this.night > 0.4, rain: this.rain > 0.5 };
     this.drawn.life = this.traffic.place(tiles, this.time, city, { W, H, scale: city.scale }, which, this.trafficColours);
     if (walking) this.walk.place(this.traffic, this.trafficColours);   // the player walks among them
     this.lampHeads = this.traffic.lampHeads;                           // for the pools of light the lamps cast
     this.lampCount = this.traffic.lampCount;
+    // what the water answers at night: the lamps near the camera, then the beacons of the towers
+    const blinkOn = (this.time * 0.5) % 1 <= 0.4;
+    let lights = 0;
+    for (let k = 0; k < this.lampCount && lights < 72; k++) {
+      this.lights.set([this.lampHeads[k * 3], this.lampHeads[k * 3 + 1], this.lampHeads[k * 3 + 2], k * 0.618], lights * 4);
+      lights++;
+    }
+    if (this.night > 0.4 && blinkOn) for (const b of this.beaconList ?? []) {
+      if (lights >= 72) break;
+      this.lights.set([b[0] - city.x, b[1] - city.y, b[2], 3.3], lights * 4);
+      lights++;
+    }
+    this.lightCount = this.night > 0.4 ? lights : 0;
     const { count, people, boxes, folks } = this.traffic;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.lifeMesh.buffers[1]);
     gl.bufferData(gl.ARRAY_BUFFER, count ? boxes.subarray(0, count * RECORD) : new Float32Array(0), gl.DYNAMIC_DRAW);
@@ -771,7 +843,7 @@ export class CityRenderer extends StyleRenderer {
     const { gl } = this;
     const boxes = this.programs.lifeBoxes.use();
     this.applyCamera(boxes);
-    boxes.set('uWindow', this.window).set('uOffset', [0, 0]);   // 街具刚用过 uOffset：车和人带的是世界米
+    boxes.set('uWindow', this.window).set('uOffset', [0, 0]).set('uTime', this.time);   // 街具刚用过 uOffset：车和人带的是世界米
     for (const [mesh, count] of [[this.lifeMesh, this.traffic.count], [this.folkMesh, this.traffic.people]]) {
       if (!count) continue;
       gl.bindVertexArray(mesh.vao);
@@ -821,6 +893,7 @@ export class CityRenderer extends StyleRenderer {
     const { gl, city } = this;
     const runs = this.treeRuns(tiles);
     if (!runs.length) return;
+    const walking = this.walkActive();
     const trees = this.programs.trees.use();
     this.applyCamera(trees);
     trees.set('uTime', this.time)
@@ -828,7 +901,11 @@ export class CityRenderer extends StyleRenderer {
       .set('uBark', this.bark)
       .set('uBarkPale', this.barkPale)
       .set('uDetail', city.scale >= this.detailScale ? 1 : 0);
-    for (const part of city.scale >= this.detailScale ? [0, 1] : [0]) {
+    // 0 面向屏幕的冠，1 树干，2 冠的第二片（与第一片成十字）——近了才立，远看一片就够
+    const parts = [0];
+    if (walking || city.scale >= this.detailScale) parts.push(1);
+    if (walking || city.scale >= 1.5) parts.push(2);
+    for (const part of parts) {
       trees.set('uPart', part);
       for (const run of runs) {
         trees.set('uOffset', [run.tile.x0 - city.x, run.tile.y0 - city.y]);

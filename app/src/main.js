@@ -89,11 +89,33 @@ async function boot() {
     dusk: { label: '暮', shadow: [2.6, 2.16], tint: [1.0, 0.78, 0.64], paper: '#efe2d8', night: 0.55, sky: { top: '#6c5e94', horizon: '#e6b486' } },
     night: { label: '夜', shadow: [1.004, 0.834], tint: [0.34, 0.40, 0.60], paper: '#131722', night: 1, sky: { top: '#090d1a', horizon: '#1a2138' } },
   };
+  // 实时刻（auto）：在四张标准照之间按本机的小时插值——夜(0/24)晨(6.5)昼(12.5)暮(18.5)夜(21)。
+  // 测试钉着 ?time= 不受影响；auto 只有被点名才走
+  const AUTO_ANCHORS = [[0, 'night'], [6.5, 'dawn'], [12.5, 'noon'], [18.5, 'dusk'], [21, 'night'], [24, 'night']];
+  const TIMES_AUTO = { ...TIMES, auto: null };
+  const localHour = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
+  const autoDef = hour => {
+    let a = AUTO_ANCHORS[0], b = AUTO_ANCHORS[AUTO_ANCHORS.length - 1];
+    for (let k = 0; k < AUTO_ANCHORS.length - 1; k++) {
+      if (hour >= AUTO_ANCHORS[k][0] && hour <= AUTO_ANCHORS[k + 1][0]) { a = AUTO_ANCHORS[k]; b = AUTO_ANCHORS[k + 1]; break; }
+    }
+    const t = b[0] > a[0] ? (hour - a[0]) / (b[0] - a[0]) : 0;
+    const A = TIMES[a[1]], B = TIMES[b[1]];
+    const mixNums = (u, v) => u.map((x, k) => Math.round(x + (v[k] - x) * t));
+    const toHex = c => '#' + c.map(x => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('');
+    const paper = mixNums(hexNums(A.paper), hexNums(B.paper));
+    const top = mixNums(hexNums(A.sky.top), hexNums(B.sky.top));
+    const horizon = mixNums(hexNums(A.sky.horizon), hexNums(B.sky.horizon));
+    return { label: '实时', shadow: [0, 1].map(k => A.shadow[k] + (B.shadow[k] - A.shadow[k]) * t),
+      tint: mixNums(A.tint, B.tint).map(x => x / 255), paper: toHex(paper), paperNums: paper,
+      night: A.night + (B.night - A.night) * t, sky: { top: toHex(top), horizon: toHex(horizon) } };
+  };
+  const hexNums = text => { const m = /^#([0-9a-f]{6})$/i.exec(text || ''); return m ? [1, 3, 5].map(k => parseInt(text.slice(k, k + 2), 16)) : [255, 255, 255]; };
   // ?sky=1 把白纸换成天：岛后面四条色带，夜里带星。默认关——白纸是 pixel-plays 的身份（REVIEW-QUEUE 45）。
   renderer.sky = new URLSearchParams(location.search).get('sky') === '1' ? 1 : 0;
-  const timeNames = Object.keys(TIMES);
+  const timeNames = [...Object.keys(TIMES), 'auto'];
   let time = new URLSearchParams(location.search).get('time');
-  if (!TIMES[time]) time = 'noon';
+  if (!TIMES_AUTO[time]) time = 'noon';
   const emissive = new Set([place('window_lit')]);        // lit glass is its own light; the hour must not tint it
   // the weather: 晴 or 雨. Rain grey-tints the palette, thickens the haze, pulls the fog close, takes the
   // sun's shadow away (the overcast clouds shade instead) and puts dashes in the frame. ?weather= picks
@@ -107,7 +129,7 @@ async function boot() {
   if (!WEATHER[weather]) weather = 'clear';
   let seasonBase = null, winterNow = {};
   const applyHour = () => {
-    const def = TIMES[time], wet = WEATHER[weather];
+    const def = time === 'auto' ? autoDef(localHour()) : TIMES[time], wet = WEATHER[weather];
     const [tr, tg, tb] = def.tint, [wr, wg, wb] = wet.tint || [1, 1, 1];
     if (seasonBase) renderer.setSeason(seasonBase.map((c, i) => emissive.has(i) ? c
       : [Math.min(255, Math.round(c[0] * tr * wr)), Math.min(255, Math.round(c[1] * tg * wg)), Math.min(255, Math.round(c[2] * tb * wb))]), winterNow);
@@ -127,10 +149,12 @@ async function boot() {
     applyHour();
   };
   const setTime = name => {
-    if (!TIMES[name]) throw new Error(`没有 ${name} 这个时刻`);
+    if (!TIMES_AUTO[name]) throw new Error(`没有 ${name} 这个时刻`);
     time = name;
     applyHour();
   };
+  // 实时刻跟着钟走：每分钟对一次表（只有 auto 在听）
+  setInterval(() => { if (time === 'auto') applyHour(); }, 60000);
   const setWeather = name => {
     if (!WEATHER[name]) throw new Error(`没有 ${name} 这种天气`);
     weather = name;

@@ -83,6 +83,7 @@ from .bake import (
     nodes_section,
     roof_boxes_section,
     rooftop_props,
+    sites_section,
     surface,
     terrain_section,
     tile_origin,
@@ -434,6 +435,12 @@ def bake(city, limit=None, log=print):
     classify(city, buildings, grid, info, log=log)
     height = surface(grid, info, TILE_M / TERRAIN_CELLS)       # the ground as the app draws it: everything laid on it follows the mesh, not the DEM
     ground_data = Ground.load(work / "ground.pkl")
+    # the construction sites, indexed once for the tile loop: hoardings and cranes stand where OSM says
+    # landuse=construction, not where a rule guesses
+    site_tree = None
+    if ground_data.sites:
+        from shapely.strtree import STRtree
+        site_tree = STRtree(numpy.asarray(ground_data.sites, dtype=object))
     cover = load_cover(work / "landcover.npz")
     trees = numpy.load(work / "trees.npy")
     # the map ends at the region's outline; trees farther out than the island's fringe would never be seen
@@ -687,6 +694,12 @@ def bake(city, limit=None, log=print):
             node_here = node_tile[node_starts[k]:node_starts[k + 1]]
             if len(node_here):
                 sections.append((b"NODE", nodes_section([osm.furniture[j] for j in node_here], x0, y0)))
+            if site_tree is not None:
+                # 工地：烘焙记下的 landuse=construction 地块，页面在它们四周围挡、当中立塔吊
+                query = shapely.box(x0 - 20, y0 - 20, x0 + TILE_M + 20, y0 + TILE_M + 20)
+                sites_here = [ground_data.sites[m] for m in site_tree.query(query, predicate="intersects")]
+                if sites_here:
+                    sections.append((b"SITE", sites_section(sites_here, x0, y0)))
             sections.append((b"META", json.dumps({"x0": x0, "y0": y0, "buildings": len(sl), "rooftop": len(roof_here),
                                                   "trees": len(trees_here), "facades": len(facade_here), "nodes": len(node_here)}).encode("utf-8")))
             (out_dir / f"{tx}_{ty}.bin").write_bytes(container(sections))

@@ -52,6 +52,7 @@ void main() {
 }`,
     fs: PREFIX + CITY_CAMERA + CITY_PIXEL + TABLES + NOISE + MRT + ISLAND + GRAIN + /* glsl */`
 uniform int uWindow;                    // the palette index of glass
+uniform float uTime;                    // seconds; the signals' clock and the beacons' blink (tests freeze it)
 in vec3 vWorld;
 in vec2 vLocal;
 in float vLight;
@@ -62,9 +63,23 @@ void main() {
   ivec2 ip = pixelIndex();
   if (!onIsland(vWorld.xy + uCentre.xy, ip)) discard;
   int colour = vTop > 0.5 ? int(vLook.y) : int(vLook.x);
+  int kind = int(vLook.z + 0.5);
+  // 交通灯的夜灯（kind 16..18 东西向、26..28 南北向，个位 6 绿 7 黄 8 红）：城市有一只共同的钟，
+  // 东西先绿，南北后绿，各占半轮；不是自己的一轮就整格熄灭。冻结的钟停在东西绿灯
+  if ((kind >= 16 && kind <= 18) || (kind >= 26 && kind <= 28)) {
+    float ax = kind >= 26 ? 1.0 : 0.0;
+    float role = mod(float(kind), 10.0);
+    float ph = fract(uTime / 24.0);
+    float green = ax < 0.5 ? step(ph, 0.44) : step(0.5, ph) * step(ph, 0.94);
+    float amber = ax < 0.5 ? (ph >= 0.44 && ph < 0.5 ? 1.0 : 0.0) : step(0.94, ph);
+    bool show = role < 6.5 ? green > 0.5 : (role < 7.5 ? amber > 0.5 : green + amber < 0.5);
+    if (!show) discard;
+  }
+  // 塔顶的航空灯（kind 19）：一秒亮半秒地闪
+  if (kind == 19 && fract(uTime * 0.5) > 0.4) discard;
   // a beam (the laser) and a giant's eyes and chest light glow: their colour at the ramp's brightest
   // step, no light, no grain
-  if (int(vLook.z + 0.5) >= 10) {
+  if (kind >= 10) {
     outColor = vec4(rampOf(colour, 4.0), 1.0);
     outClass = vec4(0.0, 0.0, 0.0, 1.0);
     gl_FragDepth = depthOf(vDepth);

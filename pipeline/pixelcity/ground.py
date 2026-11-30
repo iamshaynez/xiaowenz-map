@@ -207,6 +207,7 @@ class Ground:
         self.decks = []       # (strip, class, centreline, ramps) for bridges and viaducts
         self.deck_tree = None  # over the strips
         self.roads = []       # (centreline, class, width) for street trees
+        self.sites = []       # polygons: landuse=construction, for the hoardings and cranes the page stands on them
 
     def index(self, cls, shapes):
         if shapes.is_empty:
@@ -236,7 +237,8 @@ class Ground:
         """The polygons and the lists. The spatial indices are rebuilt on loading, since they do not pickle."""
         import pickle
         with open(path, "wb") as f:
-            pickle.dump({"layers": self.layers, "water": self.water, "decks": self.decks, "roads": self.roads}, f, protocol=pickle.HIGHEST_PROTOCOL)
+            pickle.dump({"layers": self.layers, "water": self.water, "decks": self.decks, "roads": self.roads,
+                         "sites": getattr(self, "sites", [])}, f, protocol=pickle.HIGHEST_PROTOCOL)
 
     @staticmethod
     def load(path):
@@ -248,6 +250,7 @@ class Ground:
             g.index(cls, shapes)
         g.water, g.roads = saved["water"], saved["roads"]
         g.set_decks(saved["decks"])
+        g.sites = saved.get("sites", [])
         return g
 
 
@@ -342,8 +345,14 @@ def prepare(osm, bounds, rivers=(), log=print):
 
     # ---- land cover: the specific kinds are cut out of the generic ones ----
     kinds = {}
+    sites = []
     for geom, tags in osm.land:
         cls = land_class(tags)
+        # 工地另记一份：页面在它四周围挡、当中立塔吊——画在真实的地上，不靠猜
+        if tags.get("landuse") == "construction" and geom.area > 400:
+            site = geom.intersection(keep)
+            if not site.is_empty:
+                sites.extend(p for p in shapely.get_parts(site) if not p.is_empty and p.area > 400)
         if cls is None or geom.area < 8:
             continue
         kinds.setdefault(cls, []).append(geom.intersection(keep))
@@ -357,6 +366,7 @@ def prepare(osm, bounds, rivers=(), log=print):
         if not union.is_empty:
             g.index(cls, union)
             covered.append(union)
+    g.sites = sites
 
     log("ground: " + ", ".join(f"{GROUND_COLOURS[c]} {g.layers[c].area / 1e6:.1f} km2" for c in sorted(g.layers, key=lambda k: -g.layers[k].area)[:10])
         + f"; {len(g.decks)} decks")
@@ -491,8 +501,13 @@ def mesh(ground, classes, x0, y0, height, size=1000.0, margin=TILE_MARGIN_M, rec
                 corners = triangulate(polygon)
                 if not len(corners):
                     continue
+                # water: the seed carries the metres to the shore, so the shader pales the shallows
+                # towards the bank — a depth gradient read off real geometry
+                seed = numpy.zeros(len(corners))
+                if cls <= 4:
+                    seed = numpy.minimum(shapely.distance(shapely.points(corners), shapely.boundary(polygon)), 50.0)
                 v = numpy.column_stack([corners[:, 0] - x0, corners[:, 1] - y0, height(corners[:, 0], corners[:, 1]) + LIFT[cls],
-                                        numpy.full(len(corners), float(cls)), numpy.zeros(len(corners))]).astype("<f4")
+                                        numpy.full(len(corners), float(cls)), seed]).astype("<f4")
                 verts.append(v)
                 index.append(numpy.arange(len(v), dtype="<u4") + count)
                 count += len(v)

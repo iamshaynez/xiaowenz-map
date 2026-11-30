@@ -14,8 +14,9 @@ from . import compact
 from .city import MARGIN_M, TILE_M
 
 MAGIC = b"HZT1"                  # the first four bytes of every baked file
-FORMAT = 3                      # the version that follows the magic: 3 carries the street tier (14-byte building properties,
-                                # PATH kind, FACADE and NODE sections); the page refuses anything older
+FORMAT = 4                      # the version that follows the magic: 4 carries the water's shore distance in the ground
+                                # mesh's seed (the shallows) and the SITE section (construction hoardings and cranes);
+                                # the page refuses anything older
 COARSE_TOLERANCE_M = 1.5   # outlines are simplified to this at the district tier
 MIN_PART_M2 = 3.0          # polygon pieces smaller than this are dropped
 MIN_COURTYARD_M2 = 400.0   # courtyards smaller than this are roofed over at the district tier
@@ -451,6 +452,24 @@ def nodes_section(nodes, ox, oy):
     for point, kind, category in nodes:
         xy = compact.i16([point.x - ox, point.y - oy], compact.XY_PER_M, "a furniture node's place in its tile")
         rows.append(struct.pack("<hhBBB", int(xy[0]), int(xy[1]), int(kind), int(category) & 255, 0))
+    return struct.pack("<I", len(rows)) + b"".join(rows)
+
+
+def sites_section(sites, ox, oy):
+    """The construction sites of one tile, as the page's furniture reads them: u32 count, then 16 bytes a
+    site — centre x, y relative to the tile's corner and the bbox's half width, half height (i16, 4 cm).
+    The page stands a hoarding ring and a tower crane on each. A site is emitted by the tile that holds
+    its centre: a big site straddles tiles, and its ring reaches across the edge in world metres."""
+    rows = []
+    for site in sites:
+        west, south, east, north = shapely.bounds(site)
+        centre = site.centroid
+        if not (ox <= centre.x <= ox + TILE_M and oy <= centre.y <= oy + TILE_M):
+            continue
+        xy = compact.i16([centre.x - ox, centre.y - oy], compact.XY_PER_M, "a construction site's place in its tile")
+        hw = min(int((east - west) / 2 * compact.XY_PER_M), 32767)
+        hh = min(int((north - south) / 2 * compact.XY_PER_M), 32767)
+        rows.append(struct.pack("<hhhh", int(xy[0]), int(xy[1]), hw, hh))
     return struct.pack("<I", len(rows)) + b"".join(rows)
 
 

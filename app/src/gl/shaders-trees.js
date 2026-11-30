@@ -45,6 +45,7 @@ out vec3 vCrown;                        // the centre of the crown, relative to 
 out float vRadius;                      // the crown's radius in metres
 out float vDepth;
 out float vNear;                        // how far the eye is from the crown's centre, in crown radii (the walking view)
+out vec2 vQuad;                         // the unit square, straight through (the crossed crown reads it as its own place)
 flat out float vKind;                   // woods, lawns, streets, shores
 flat out float vSpecies;
 flat out float vSeed;
@@ -65,6 +66,7 @@ void main() {
   // says whether its eye is inside the leaves; the map's camera is always far above)
   vNear = distance(vec3(vCrown.xy, foot.z + lift), vec3(0.0, 0.0, uWalk.z)) / max(radius, 1.0);
   vKind = aLook.w;
+  vQuad = aCorner;
   if (uPart == 0) {
     vec3 s = project(vCrown);
     vec2 size = SHAPE[species] * max(radius * pixelsPerMetre(s), 0.75) * (1.0 + 0.15 * uDetail);
@@ -72,6 +74,22 @@ void main() {
     vCentre = centre;
     vHalf = size;
     vDepth = s.z;
+  } else if (uPart == 2) {
+    // the crown's second face: a real quad in the world, standing along the view's own depth axis,
+    // crossed with the billboard that faces the screen — a tree seen from the side keeps its girth
+    vec3 sc = project(vCrown);
+    float ppm = pixelsPerMetre(sc);
+    vec2 shape = SHAPE[species] * radius * (1.0 + 0.15 * uDetail);
+    vec2 depthAx = vec2(uCentre.z + uCentre.w, uCentre.w - uCentre.z) * 0.7071067811865476;
+    vec2 sway = depthAx * (gust * 0.9 * (0.5 + 0.5 * uDetail)) / max(ppm, 0.001);   // the same wind, in metres
+    vec3 corner = vec3(vCrown.xy + sway + depthAx * (aCorner.x * shape.x), vCrown.z + aCorner.y * shape.y);
+    vec3 s = project(corner);
+    vDepth = s.z;
+    vSpecies = aLook.x;
+    vSeed = seed;
+    vPlace = foot.xy + uCentre.xy;
+    gl_Position = clip(s);
+    return;
   } else {
     vec2 at = toPixels(ground);
     float ppm = pixelsPerMetre(ground);
@@ -87,7 +105,7 @@ void main() {
 }
 `,
     fs: FRAGMENT + TREE_SPECIES + /* glsl */`
-uniform int uPart;                      // 0: the crown, 1: the trunk
+uniform int uPart;                      // 0: the crown facing the screen, 1: the trunk, 2: the crown's crossed face
 uniform int uSpecies[6];                // the palette index of each species
 uniform int uBark;                      // the palette index of bark, and of a plane tree's pale bark
 uniform int uBarkPale;
@@ -102,6 +120,7 @@ in vec3 vCrown;
 in float vRadius;
 in float vDepth;
 in float vNear;
+in vec2 vQuad;
 flat in float vKind;
 flat in float vSpecies;
 flat in float vSeed;
@@ -117,11 +136,11 @@ bool inCrown(vec2 d, int species, float seed, float detail) {
 void main() {
   ivec2 ip = pixelIndex();
   if (!onIsland(vPlace, ip)) discard;
-  vec2 d = (pixelCentre() - vCentre) / vHalf;
+  vec2 d = uPart == 2 ? vQuad : (pixelCentre() - vCentre) / vHalf;
   int species = int(vSpecies + 0.5);
   float bayer = bayerAt(ip);
   vec3 color;
-  if (uPart == 0) {
+  if (uPart == 0 || uPart == 2) {
     // 走到树跟前，树冠自己让开，三层：
     //   一、眼睛进了树冠（离冠心不到一圈半径多些）——整冠按抖动让开，人站在树荫里看得见街；
     //   二、行道树和湖岸树到了中景（二三十米外）就按抖动溶解——一排树冠在画面里会融成一堵
@@ -162,8 +181,8 @@ void main() {
         if (species == 4) l -= (fract(d.x * 7.0 + vSeed) < 0.22 ? 0.2 : 0.0);      // the lines of the stalks
         // 近景的树冠分层：两片更小的叶团向光挪进去，盖在大团上——上面的那层接光多、亮一档，
         // 层与层之间露出的下叶就是它们投下的影子。只对圆冠的树（香樟、垂柳、梧桐、花树），
-        // 松是分层锥、竹是一丛细秆，各有各的画法
-        if (uDetail > 0.5 && species != 3 && species != 4) {
+        // 松是分层锥、竹是一丛细秆，各有各的画法；十字的第二片不分层，它读作树的里子
+        if (uDetail > 0.5 && uPart == 0 && species != 3 && species != 4) {
           vec2 off1 = vec2(-0.16, -0.13), off2 = vec2(-0.30, -0.21);
           bool in1 = dot(d - off1, d - off1) < 0.55, in2 = dot(d - off2, d - off2) < 0.26;
           if (in2) l = clamp(l + 0.9 + (hashAt(vec2(ip) * 1.7 + vSeed * 23.0) - 0.5) * 0.4, 0.0, 1.0);
@@ -171,6 +190,8 @@ void main() {
           else l = clamp(l - 0.25, 0.0, 1.0);
         }
       }
+      // 十字的第二片是树冠的侧面与里子：整团压暗一截，两片十字读作一个体积，不再是一张纸
+      if (uPart == 2) l = clamp(l * 0.5 + 0.05, 0.0, 1.0);
       color = rampOf(uSpecies[species], floor(l * 4.4 + 0.2 + (bayer - 0.5) * 0.7));
       if (uSnow > 0.5 && evergreen && d.y < 0.1 && bayer < 0.62 + 0.2 * uDetail) color = uSnowColour;
     }

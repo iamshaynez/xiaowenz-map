@@ -7,7 +7,8 @@
 // arrays are needed over them the bytes are copied first (a Float32Array has to start on a multiple of four).
 
 const MAGIC = [0x48, 0x5a, 0x54, 0x31]; // "HZT1"
-const FORMAT = 3;                      // the version after the magic: 3 carries the street tier (a file of version 2 or older is refused)
+const FORMAT = 4;                      // the version after the magic: 4 carries the water's shore distance in the ground mesh's seed
+                                       // and the SITE section (construction hoardings and cranes); a file of version 3 or older is refused
 const TEXT = new TextDecoder();
 
 // the units of compact.py
@@ -209,16 +210,17 @@ export function readBoxes(section) {
 }
 
 // WATR, ROAD, LAND: a mesh of the ground (compact.py): corner count, index count (u32), bytes per index (u8);
-// the corners, 5 bytes each: x, y relative to the tile's corner (i16, 4 cm) and the class (u8); then the
-// triangle indices (u16, or u32). A corner's height is the ground's under it plus the lift of its class,
-// which `height(x, y, class)` gives (the page reads it off the tile's grid, as the bake did), and its seed 0.
-// DECK is the same with 8 bytes a corner, its height (i16, 12.5 cm) before the class: a deck is not at the
+// the corners, 6 bytes each: x, y relative to the tile's corner (i16, 4 cm), the shore distance (u8, a
+// quarter metre — the water shader pales the shallows with it) and the class (u8); then the triangle
+// indices (u16, or u32). A corner's height is the ground's under it plus the lift of its class, which
+// `height(x, y, class)` gives (the page reads it off the tile's grid, as the bake did).
+// DECK is the same with 8 bytes a corner, its height (i16, 12.5 cm) before the seed: a deck is not at the
 // ground's own height.
 // -> { vertices: x, y, z, class, seed a corner, indices }
 export function readMesh(section, height = null) {
   const { view, offset } = section;
   const corners = view.getUint32(offset, true), count = view.getUint32(offset + 4, true);
-  const wide = view.getUint8(offset + 8) === 4, size = height ? 5 : 8;
+  const wide = view.getUint8(offset + 8) === 4, size = height ? 6 : 8;   // a deck keeps its own height; the rest are read off the ground
   let at = offset + 9;
   const vertices = new Float32Array(corners * 5);
   for (let k = 0; k < corners; k++, at += size) {
@@ -227,6 +229,7 @@ export function readMesh(section, height = null) {
     vertices[o + 1] = y;
     vertices[o + 2] = height ? height(x, y, cls) : view.getInt16(at + 4, true) / DECK_Z_PER_M;
     vertices[o + 3] = cls;
+    vertices[o + 4] = view.getUint8(at + size - 2) / 4.0;   // the shore distance, a quarter metre a step (water)
   }
   const bytes = ownCopy(section, at - offset, count * (wide ? 4 : 2)).buffer;
   const indices = wide ? new Uint32Array(bytes) : Uint32Array.from(new Uint16Array(bytes));
@@ -339,6 +342,23 @@ export function readNodes(section) {
     category[k] = view.getUint8(at + 5);
   }
   return { x, y, kind, category, count };
+}
+
+// SITE: the construction sites of the tile (scene.py, bake.py's sites_section): u32 count, then 16 bytes
+// each — centre x, y relative to the tile's corner and the bbox's half width, half height (i16, 4 cm).
+// The page stands a hoarding ring and a tower crane on each.
+export function readSites(section) {
+  const { view, offset } = section;
+  const count = view.getUint32(offset, true);
+  const x = new Float32Array(count), y = new Float32Array(count), hw = new Float32Array(count), hh = new Float32Array(count);
+  let at = offset + 4;
+  for (let k = 0; k < count; k++, at += 8) {
+    x[k] = view.getInt16(at, true) / XY_PER_M;
+    y[k] = view.getInt16(at + 2, true) / XY_PER_M;
+    hw[k] = view.getInt16(at + 4, true) / XY_PER_M;
+    hh[k] = view.getInt16(at + 6, true) / XY_PER_M;
+  }
+  return { x, y, hw, hh, count };
 }
 
 // NAME and LINE of names.bin, the names the page searches by (pipeline/pixelcity/names.py). NAME is JSON: a

@@ -133,12 +133,16 @@ const index = JSON.parse(fs.readFileSync(path.join(baked, 'index.json'), 'utf8')
       const deck = id === 'DECK';
       const m = data.readMesh(t[id], deck ? null : onGround);
       const width = t[id].view.getUint8(t[id].offset + 8, true) === 4 ? 4 : 2;
-      assert.equal(t[id].bytes.length, 9 + m.vertices.length / 5 * (deck ? 8 : 5) + m.indices.length * width);
+      assert.equal(t[id].bytes.length, 9 + m.vertices.length / 5 * (deck ? 8 : 6) + m.indices.length * width);
       assert.equal(m.vertices.length % 5, 0);
       assert.ok(m.vertices.every(Number.isFinite), `${id} vertices finite`);
       assert.ok(m.indices.every(i => i < m.vertices.length / 5), `${id} index in range`);
       const classes = m.vertices.filter((_, k) => k % 5 === 3);
       assert.ok(classes.every(c => c >= 1 && c <= 24 && Number.isInteger(c)), `${id} class in range`);
+      // 岸边距离：四分之一米一步，最远 63.75；水面的浅滩靠它渐变
+      const seeds = m.vertices.filter((_, k) => k % 5 === 4);
+      assert.ok(seeds.every(s => s >= 0 && s <= 63.75), `${id} shore distance in range`);
+      if (id === 'WATR') assert.ok(seeds.some(s => s > 0 && s < 63), 'water has near-shore corners');
     }
     if (t.TREE) {
       assert.ok(lattice, 'a tile with trees has a height grid to read their height from');

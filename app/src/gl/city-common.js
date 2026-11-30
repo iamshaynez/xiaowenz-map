@@ -193,7 +193,8 @@ vec4 toLight(vec3 q) {
 export const SHADOW = LIGHT + /* glsl */`
 uniform sampler2D uShadowMap;   // depth from the sun's point of view
 uniform float uShadowOn;        // 0 at the overview tier, where shadows are smaller than a pixel
-uniform float uShadowBias;      // how much nearer the sun something must be to count, as a share of the picture's depth range
+uniform float uShadowBias;      // how much nearer the sun something must stand than a point to shade it
+uniform vec3 uShadeTint;        // the shadow's tint: the reference's purple-grey by day, a paler moonlight at night
 
 // -> 1 in the sun, 0 in shade; a point outside the picture counts as in the sun
 float inSun(vec3 q) {
@@ -205,7 +206,7 @@ float inSun(vec3 q) {
   return texture(uShadowMap, map).r > here + uShadowBias ? 0.0 : 1.0;
 }
 // the shadow tint of the reference, for a colour in 0..1
-vec3 inShade(vec3 color) { return floor(color * 255.0 * vec3(0.54, 0.52, 0.72)) / 255.0; }
+vec3 inShade(vec3 color) { return floor(color * 255.0 * uShadeTint) / 255.0; }
 `;
 
 // Winter. Snow lies on what faces up, in a share that depends on the surface: nothing on water, a dusting on

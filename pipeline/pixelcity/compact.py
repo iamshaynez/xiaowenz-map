@@ -119,11 +119,10 @@ def ground_corners(vertices, height_stored):
     """Water, roads, land and decks: the mesh with every triangle's corners of its own (rows of x, y, z,
     class, seed) -> its corners once each, in order of first use.
 
-    -> (records bytes, indices, corner count). A corner is x, y (i16, 4 cm) and its class (u8); a deck's
-    keeps its height too (i16, 12.5 cm), because a deck is not at the ground's own height. The height of the
-    others is a function of their position and class, so it does not tell corners apart; nor does the seed.
-    A deck's record is eight bytes for seven: the spare one is written as nought. The page never reads it, but
-    a file is named by its bytes when it is published, so the same bake must be the same bytes every time.
+    -> (records bytes, indices, corner count). A corner is x, y (i16, 4 cm), its shore distance (u8, a
+    quarter metre, as far as 63.75 m — the water shader pales the shallows with it; the seed is a
+    function of position, so it does not tell corners apart) and its class (u8); a deck's keeps its
+    height too (i16, 12.5 cm), because a deck is not at the ground's own height.
     """
     key = vertices[:, [0, 1, 2, 3]] if height_stored else vertices[:, [0, 1, 3]]
     _, first, inverse = numpy.unique(key, axis=0, return_index=True, return_inverse=True)
@@ -133,12 +132,16 @@ def ground_corners(vertices, height_stored):
     rank[order] = numpy.arange(len(order))
     ids = rank[inverse]                          # the corner of each of the mesh's vertices
     corners = vertices[first[order]]
-    width = 8 if height_stored else 5
+    width = 8 if height_stored else 6
     out = numpy.zeros((len(corners), width), dtype="u1")
     out[:, 0:2] = _bytes_of(i16(corners[:, 0], XY_PER_M, "a ground corner's x"))
     out[:, 2:4] = _bytes_of(i16(corners[:, 1], XY_PER_M, "a ground corner's y"))
+    seed = u8(numpy.minimum(corners[:, 4], 63.75), 4.0, "a ground corner's shore distance")
     if height_stored:
         out[:, 4:6] = _bytes_of(i16(corners[:, 2], DECK_Z_PER_M, "a deck corner's height"))
+        out[:, 6] = seed
+    else:
+        out[:, 4] = seed
     out[:, width - 1] = u8(corners[:, 3], 1, "a ground corner's class")
     return out.tobytes(), ids, len(corners)
 
@@ -222,15 +225,18 @@ def read_buildings(payload):
 
 
 def read_ground(payload, height_stored):
-    """WATR, ROAD, LAND, DECK -> (corners float64[n, 4] of x, y, z (0 unless stored), class; indices int64)."""
+    """WATR, ROAD, LAND, DECK -> (corners float64[n, 5] of x, y, z (0 unless stored), shore, class; indices int64)."""
     corners, count, width = struct.unpack_from("<IIB", payload, 0)
-    size = 8 if height_stored else 5
+    size = 8 if height_stored else 6
     rows = _rows(payload[9:9 + corners * size], size)
-    out = numpy.zeros((corners, 4))
+    out = numpy.zeros((corners, 5))
     out[:, 0], out[:, 1] = _column(rows, 0, "<i2") / XY_PER_M, _column(rows, 2, "<i2") / XY_PER_M
-    out[:, 3] = rows[:, size - 1]
+    out[:, 4] = rows[:, size - 1]
     if height_stored:
         out[:, 2] = _column(rows, 4, "<i2") / DECK_Z_PER_M
+        out[:, 3] = rows[:, 6]
+    else:
+        out[:, 3] = rows[:, 4]
     at = 9 + corners * size
     return out, numpy.frombuffer(payload[at:at + count * width], dtype="<u2" if width == 2 else "<u4").astype(numpy.int64)
 

@@ -13,7 +13,10 @@ import { crossings } from '../world/streets.js';
 
 const RECORD = 12;
 const KIND = 6;                          // 一个普通盒子：不发光、没有风挡
-const LIT_KIND = 6;
+// 信号灯夜灯的"类"号（shaders-life.js 按它们轮相）：个位 6 绿 7 黄 8 红，十几是东西向、二十几是
+// 南北向——>=10 的类在着色器里按最亮一档发光
+const SIGNAL_EW = 0, SIGNAL_NS = 1;
+const KIND_G = ax => (ax === SIGNAL_EW ? 16 : 26), KIND_A = ax => (ax === SIGNAL_EW ? 17 : 27), KIND_R = ax => (ax === SIGNAL_EW ? 18 : 28);
 const MAX_INSTANCES = 4000;              // 一块瓦片的街具上限，超了就不再加
 
 const fract = v => v - Math.floor(v);
@@ -90,10 +93,22 @@ function signals(junctions, tile, colours, clearances, out, lit) {
       for (const [k, colour] of [[0, colours.red], [1, colours.yellow], [2, colours.green]]) {
         e.box(hx + fx * 2.2, hy + fy * 2.2, z + 3.52 + k * 0.33, p.tx, p.ty, 0.10, 0.19, 0.20, colour);
       }
-      // 夜里只亮一格绿：从灯箱面上再探出一点，盖住白天那格的灯色
-      f.box(hx + fx * 2.6, hy + fy * 2.6, z + 3.52 + 2 * 0.33, p.tx, p.ty, 0.10, 0.19, 0.20, colours.lit, colours.lit, LIT_KIND);
+      // 夜里亮哪格由城市的钟决定（shaders-life.js 的相位）：三个格都立一份发光的，钟各让一格亮
+      signalLamps(f, hx + fx * 2.6, hy + fy * 2.6, z + 3.52, p.tx, p.ty, colours, axisOf(p.tx, p.ty));
     }
   }
+}
+
+// 这根杆管的那条路是东西还是南北
+function axisOf(tx, ty) {
+  return Math.abs(tx) >= Math.abs(ty) ? SIGNAL_EW : SIGNAL_NS;
+}
+
+// 一只信号灯箱的三格夜灯：绿、黄、红各一份，位置与白天的格子对齐
+function signalLamps(f, x, y, z, tx, ty, colours, axis) {
+  f.box(x, y, z + 2 * 0.33, tx, ty, 0.10, 0.19, 0.20, colours.greenLight, colours.greenLight, KIND_G(axis));
+  f.box(x, y, z + 1 * 0.33, tx, ty, 0.10, 0.19, 0.20, colours.yellow, colours.yellow, KIND_A(axis));
+  f.box(x, y, z, tx, ty, 0.10, 0.19, 0.20, colours.red, colours.red, KIND_R(axis));
 }
 
 // 路口的路名牌：一根杆、一块蓝板，立在高级那条路的一侧
@@ -117,16 +132,18 @@ function nameBoards(junctions, tile, colours, clearances, out) {
   }
 }
 
-// 公交站的候车亭：站台板、顶棚、两根柱，一块站牌；顺路每五百来米一座，两侧轮换
+// 公交站的候车亭：站台板、顶棚、两根柱，一块站牌。站的位置与交通的站（traffic.js 的 busStops）
+// 同一个公式同一副骰子——候车的人在棚下等，不是碰巧站在路边
 function shelters(tile, colours, out) {
   const streets = (tile.paths || []).filter(line => line.cls === 5 || line.cls === 6);
   for (const line of streets) {
-    const count = Math.max(1, Math.round(line.length / 520));
-    for (let k = 0; k < count; k++) {
+    for (let k = 0; ; k++) {
+      const s0 = 250 + k * 500;
+      if (s0 > line.length - 20) break;
+      const s = s0 + (hash(line.length + s0, 3.3) - 0.5) * 30;
+      if (s < 8) continue;
       const e = new Emitter(colours, tile, out);
       const side = k % 2 === 0 ? 1 : -1;
-      const s = Math.min(line.length - 12, (k + hash(tile.x0 + line.cx + k, tile.y0 + line.cy) * 0.4) * (line.length / count) + 8);
-      if (s < 8) continue;
       const lateral = side * (line.width + 1.9);
       const p = { x: 0, y: 0, z: 0, tx: 1, ty: 0 };
       along(line.points, s, p);
@@ -322,7 +339,7 @@ function realNodes(tile, colours, clearances, out, lit) {
         e.box(x - road.ty * 2.0, y + road.tx * 2.0, z + 3.52 + c * 0.33, road.tx, road.ty, 0.10, 0.19, 0.20,
           [colours.red, colours.yellow, colours.green][c]);
       }
-      f.box(x - road.ty * 2.1, y + road.tx * 2.1, z + 3.52 + 2 * 0.33, road.tx, road.ty, 0.10, 0.19, 0.20, colours.lit, colours.lit, 6);
+      signalLamps(f, x - road.ty * 2.1, y + road.tx * 2.1, z + 3.52, road.tx, road.ty, colours, axisOf(road.tx, road.ty));
     } else if (kind === NODE_BUS_STOP) {
       const road = nearestRoad(tile, x, y, [5, 6, 7]);
       if (road) shelterAt(e, tile, colours, x, y, road.tx, road.ty);
@@ -459,6 +476,74 @@ function polesAndWires(tile, colours, out) {
   }
 }
 
+// 工地：烘焙记下的 landuse=construction 地块（SITE 段）——四周围挡（蓝板白柱）、当中一台塔吊。
+// 站在 OSM 说有工地的地方，不靠猜
+function sites(tile, colours, out, clearances) {
+  const list = tile.sites;
+  if (!list?.count) return;
+  const e = new Emitter(colours, tile, out);
+  let drawn = 0;
+  for (let k = 0; k < list.count && drawn < 6; k++) {
+    const x = tile.x0 + list.x[k], y = tile.y0 + list.y[k];
+    const hw = Math.min(list.hw[k], 140), hh = Math.min(list.hh[k], 140);
+    if (hw < 6 || hh < 6) continue;                        // 太小的不值得围
+    if (clearances.some(([cx, cy, r]) => (x - cx) * (x - cx) + (y - cy) * (y - cy) < r * r)) continue;
+    drawn++;
+    // 围挡：一圈一段，段与段之间留一个口子当门；大场地的段随周长放长，一段围挡不挤爆瓦片的预算
+    const step = Math.max(2.6, (hw + hh) / 20);
+    for (let s = -hw + step * 0.5; s < hw - step * 0.2; s += step) {
+      if (Math.abs(s) < step) continue;
+      const zS = tile.surfaceAt ? tile.surfaceAt(x + s, y - hh) : 0;
+      const zN = tile.surfaceAt ? tile.surfaceAt(x + s, y + hh) : 0;
+      e.box(x + s, y - hh, zS, 1, 0, step * 0.48, 0.07, 2.1, colours.blue);
+      e.box(x + s, y + hh, zN, 1, 0, step * 0.48, 0.07, 2.1, colours.pale);
+    }
+    for (let s = -hh + step * 0.5; s < hh - step * 0.2; s += step) {
+      if (Math.abs(s) < step) continue;
+      const zW = tile.surfaceAt ? tile.surfaceAt(x - hw, y + s) : 0;
+      const zE = tile.surfaceAt ? tile.surfaceAt(x + hw, y + s) : 0;
+      e.box(x - hw, y + s, zW, 0, 1, 0.07, step * 0.48, 2.1, colours.pale);
+      e.box(x + hw, y + s, zE, 0, 1, 0.07, step * 0.48, 2.1, colours.blue);
+    }
+    // 塔吊：黄塔身、黄大臂、配重臂、吊着的一钩
+    const cx = x + (hash(k * 3 + 1, tile.x0 + y) - 0.5) * hw * 0.8;
+    const cy = y + (hash(k * 5 + 2, tile.y0 + x) - 0.5) * hh * 0.8;
+    const cz = tile.surfaceAt ? tile.surfaceAt(cx, cy) : 0;
+    const top = cz + 24 + hash(k, 17) * 8;
+    e.box(cx, cy, cz, 1, 0, 0.6, 0.6, top - cz, colours.yellow);
+    e.box(cx, cy, top, 1, 0, 1.3, 1.3, 1.5, colours.yellow);
+    const jib = Math.min(hw, hh) * 0.9 + 8;
+    e.box(cx + jib * 0.5, cy, top + 1.2, 1, 0, jib * 0.5, 0.45, 0.5, colours.yellow);
+    e.box(cx - jib * 0.22, cy, top + 1.2, 1, 0, jib * 0.22, 0.45, 0.5, colours.yellow);
+    e.box(cx + jib * 0.8, cy, top - 1.4, 1, 0, 0.3, 0.3, 2.6, colours.dark);
+  }
+}
+
+// 零散的单车：店门口、巷口，一辆两辆歪着停——不是每辆车都排在桩上
+function looseBikes(tile, colours, out) {
+  const e = new Emitter(colours, tile, out);
+  let loose = 0;
+  for (const line of tile.paths || []) {
+    if (line.cls < 5 || line.cls > 9 || loose > 16) continue;
+    for (let s = 24; s < line.length - 10 && loose <= 16; s += 74) {
+      const r = hash(s * 0.71 + line.cx, line.cy + s * 1.3);
+      if (r > 0.32) continue;
+      const side = r < 0.16 ? 1 : -1;
+      const p = { x: 0, y: 0, z: 0, tx: 1, ty: 0 };
+      along(line.points, s + hash(s, line.cx) * 18, p);
+      const lateral = side * (line.width * 0.5 + 0.8);
+      const x = tile.x0 + p.x - p.ty * lateral, y = tile.y0 + p.y + p.tx * lateral;
+      const ang = hash(s, line.cy) * Math.PI;
+      const hx = Math.cos(ang), hy = Math.sin(ang);
+      const z = tile.surfaceAt ? tile.surfaceAt(x, y) : p.z;
+      const colour = hash(s * 1.7, line.cx) < 0.42 ? colours.blue : hash(s * 2.3, line.cy) < 0.7 ? colours.green : colours.gold;
+      e.box(x, y, z + 0.18, hx, hy, 0.72, 0.16, 0.30, colours.dark);
+      e.box(x, y, z + 0.46, hx, hy, 0.60, 0.10, 0.34, colour);
+      loose++;
+    }
+  }
+}
+
 // -> { mesh, count, lit, litCount }: 一块瓦片的街具。夜里的那份只有信号灯的灯色
 export function buildFurniture(gl, tile, clearances, colours) {
   const out = [], lit = [];
@@ -478,6 +563,8 @@ export function buildFurniture(gl, tile, clearances, colours) {
   polesAndWires(tile, colours, out);
   touristBenches(tile, colours, out);
   oldStreetFurniture(tile, colours, out, lit);
+  sites(tile, colours, out, clearances);
+  looseBikes(tile, colours, out);
   const anchors = [];
   for (const junction of junctions) {
     if (junction.a.cls === 5) anchors.push([tile.x0 + junction.x, tile.y0 + junction.y]);

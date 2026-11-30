@@ -329,14 +329,14 @@ class CompactFormsTest(unittest.TestCase):
         mesh = numpy.concatenate([road, paving])
         indices = numpy.arange(len(mesh), dtype=numpy.uint32)
         payload = scene.mesh_section(mesh, indices, False)
-        self.assertEqual(len(payload), 9 + 7 * 5 + 18)                # seven corners and nine indices: against 8 + 180 + 36 in floats
+        self.assertEqual(len(payload), 9 + 7 * 6 + 18)                # seven corners (x, y, shore, class) and nine indices: against 8 + 180 + 36 in floats
         corners, back = compact.read_ground(payload, False)
         self.assertEqual(len(corners), 7)                           # the road's six corners are the four of a rectangle, once each
-        self.assertEqual([int((corners[:, 3] == c).sum()) for c in (6, 13)], [4, 3])
+        self.assertEqual([int((corners[:, 4] == c).sum()) for c in (6, 13)], [4, 3])
         for k, v in enumerate(indices):
             self.assertAlmostEqual(corners[back[k], 0], mesh[v, 0], delta=0.021)
             self.assertAlmostEqual(corners[back[k], 1], mesh[v, 1], delta=0.021)
-            self.assertEqual(corners[back[k], 3], mesh[v, 3])
+            self.assertEqual(corners[back[k], 4], mesh[v, 3])
         self.assertEqual(corners[:, 2].tolist(), [0.0] * 7)            # the height is not carried: the page reads it off the ground
 
     def test_a_deck_keeps_its_height(self):
@@ -351,16 +351,17 @@ class CompactFormsTest(unittest.TestCase):
         corners, back = compact.read_ground(payload, True)
         self.assertEqual(back.tolist(), indices.tolist())
         self.assertTrue(numpy.isclose(corners[:, 2], deck[:, 2], atol=0.063).all())
-        self.assertEqual(corners[:, 3].tolist(), deck[:, 3].tolist())
+        self.assertEqual(corners[:, 4].tolist(), deck[:, 3].tolist())
+        self.assertEqual(corners[:, 3].tolist(), (deck[:, 4] * 4).tolist())   # the shore byte, a quarter metre a step
 
     def test_a_deck_corner_s_spare_byte_is_nought(self):
-        # a deck's record is eight bytes for seven. The spare one was once left as whatever was in the memory, so
-        # that the same bake was not the same bytes every time it was run (D069). The page never reads it, but a
-        # file is named by its bytes when it is published.
+        # a deck's record is eight bytes: x, y, height, shore distance, class. The shore byte was once left as
+        # whatever was in the memory, so that the same bake was not the same bytes every time it was run (D069);
+        # it now carries the seed column, quantized to a quarter metre — nought wherever the mesh has none
         deck = numpy.array([[0, 0, 11.25, 5, 0], [10, 0, 11.25, 5, 0], [10, 10, 11.3, 12, 1], [0, 10, 11.25, 5, 0]], dtype="<f4")
         mesh = scene.mesh_section(deck, numpy.arange(4, dtype=numpy.uint32), True)
         records = numpy.frombuffer(mesh, dtype="u1", offset=9, count=4 * 8).reshape(4, 8)
-        self.assertEqual(records[:, 6].tolist(), [0, 0, 0, 0])
+        self.assertEqual(records[:, 6].tolist(), [0, 0, 4, 0])                 # the seed: one metre as four quarters
         self.assertEqual(records[:, 7].tolist(), [5, 5, 12, 5])                # and the class is where the page reads it
         self.assertEqual(mesh, scene.mesh_section(deck, numpy.arange(4, dtype=numpy.uint32), True))
 

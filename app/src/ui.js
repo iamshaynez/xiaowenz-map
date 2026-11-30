@@ -6,7 +6,7 @@ import { course, said, search } from './world/names.js';
 import { Mark } from './render/mark.js';
 
 const SEASON_LABELS = { spring: '春', summer: '夏', autumn: '秋', winter: '冬' };
-const TIME_LABELS = { dawn: '晨', noon: '昼', dusk: '暮', night: '夜' };
+const TIME_LABELS = { dawn: '晨', noon: '昼', dusk: '暮', night: '夜', auto: '实时' };
 const PIXEL_SIZES = ['细', '中', '粗'];       // how big a pixel is on the page: the frame is cut into that many more or fewer
 const TOP_DOWN = 1.483;                      // pitch of the top-down view, 85 degrees
 // how close the flight to a thing found by name comes when the thing is a point: by what it is. A line and what

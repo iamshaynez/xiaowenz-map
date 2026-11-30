@@ -2,7 +2,7 @@
 // Tiles are fetched the first time they are needed and kept; when the cache is full the ones used
 // longest ago are let go. Where a file is fetched from the city says (world/source.js): by the manifest
 // of the city, which names every file of it.
-import { PROP_COLS, TERRAIN_RINGS, innerGrid, loadContainer, readBase, readBoxes, readBrands, readBuildings, readCells, readFacades, readGrid, readMassing, readMesh, readNodes, readPaths, readPlaces, readRibbons, readTrees, surfaceOn } from './data.js';
+import { PROP_COLS, TERRAIN_RINGS, innerGrid, loadContainer, readBase, readBoxes, readBrands, readBuildings, readCells, readFacades, readGrid, readMassing, readMesh, readNodes, readPaths, readPlaces, readRibbons, readSites, readTrees, surfaceOn } from './data.js';
 
 export const DISTRICT_SCALE = 0.125;    // from this zoom up (1 pixel under 8 m) real outlines replace the overview
 export const BOX_SCALE = 0.04;          // from this zoom up the overview draws its boxes (1 pixel under 25 m)
@@ -459,6 +459,7 @@ export class World {
       }
     }
     if (sections.NODE) tile.nodes = readNodes(sections.NODE);
+    if (sections.SITE) tile.sites = readSites(sections.SITE);
     if (sections.ROOF) {
       const boxes = readBoxes(sections.ROOF);
       if (boxes.length) {

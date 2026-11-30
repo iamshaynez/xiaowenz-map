@@ -150,14 +150,18 @@ void main() {
   float bayer = bayerAt(ip);
   float level;
   if (vClass < 4.5) {
-    // water: broad bands of tone, and bright streaks that drift along the body
+    // water: broad bands of tone, and bright streaks that drift along the body. The vertex seed carries
+    // the metres to the shore (the bake writes it), so the shallows pale towards the bank — a depth
+    // gradient read off real geometry, not invented
     float along = vClass == 2.0 ? vPlace.x : vPlace.y;      // the great river runs east, canals and lakes run north
     float across = vClass == 2.0 ? vPlace.y : vPlace.x;
     float bands = noiseAt(vPlace.xy * 0.0045);
     float streak = noiseAt(vec2(across * 0.30 + sin(along * 0.012 + uTime * 0.22) * 3.0, along * 0.011 - uTime * 0.10));
-    level = floor(2.3 + (bands - 0.5) * 2.0 + (bayer - 0.5) * 0.8);
-    // a few bright streaks, as the reference has them on its river: one pixel in a hundred from far out, one in ten close up
-    if (streak > 0.99 - 0.09 * clamp(uTilt.z / 4.0, 0.0, 1.0)) level = 4.0;
+    float shallow = clamp(1.0 - vSeed / 28.0, 0.0, 1.0);
+    level = floor(2.3 + (bands - 0.5) * 2.0 + shallow * 1.1 + (bayer - 0.5) * 0.8);
+    // a few bright streaks, as the reference has them on its river: one pixel in a hundred from far out,
+    // one in ten close up — and the shallows keep a few more of them
+    if (streak > 0.99 - 0.09 * clamp(uTilt.z / 4.0, 0.0, 1.0) - shallow * 0.10) level = 4.0;
   } else if (vClass < 10.5) {
     // roads and paths: a quiet, grainy surface; main roads a shade darker. Wide patches of tone (about
     // eighty metres across) keep a street in shade from reading as one flat field; and once a metre is
@@ -171,10 +175,10 @@ void main() {
       vec2 spot = (cell + 0.15 + 0.7 * vec2(hashAt(cell + 1.7), hashAt(cell + 9.3))) * 14.0;
       float d = distance(vPlace.xy, spot);
       float dark = 0.0;
-      if (r < 0.10) dark = d < 0.55 ? 1.2 : (d < 0.75 ? 0.4 : 0.0);   // a manhole, and the rim around it
-      else if (r < 0.30) {                                            // a patch of newer asphalt, its edge torn by the dither
+      if (r < 0.10) dark = d < 0.55 ? 1.45 : (d < 0.75 ? 0.4 : 0.0);   // a manhole, and the rim around it
+      else if (r < 0.36) {                                            // a patch of newer asphalt, its edge torn by the dither
         float blob = d / (1.4 + 1.8 * hashAt(cell + 3.1)) + (noiseAt(vPlace.xy * 0.9) - 0.5) * 0.55;
-        if (blob < 1.0 - (bayer - 0.5) * 0.4) dark = 0.8;
+        if (blob < 1.0 - (bayer - 0.5) * 0.4) dark = 0.9;
       }
       level -= dark * close;
     }
@@ -209,10 +213,22 @@ void main() {
     // paving, yards, sand, rock, wetland, pitches, urban ground
     level = floor(3.0 + grainAt(vPlace.xy, 7.0, vSeed) * 1.2 + (grainAt(vPlace.xy, 3.0, vSeed) - 0.5) * 0.8 + (bayer - 0.5) * 0.6);
     if (vClass == 22.0 || vClass == 13.0) {
-      // paving seams every five metres, once that is wide enough to draw
+      // paving seams every five metres, once that is wide enough to draw — and each slab its own tone,
+      // wear and stains mottling the ground so it is never one clean field
       float fade = clamp((5.0 * uTilt.z - 12.0) / 12.0, 0.0, 1.0);
       float seam = step(0.035, fract(vPlace.x / 5.0)) * step(0.035, fract(vPlace.y / 5.0));
       level -= (1.0 - seam) * 0.7 * fade;
+      float slabIn = clamp((5.0 * uTilt.z - 2.2) / 3.5, 0.0, 1.0);
+      vec2 slabCell = floor(vPlace.xy / 5.0);
+      level += (hashAt(slabCell + vSeed * 17.0) - 0.5) * 0.85 * slabIn;
+      float stain = noiseAt(vPlace.xy * 0.045 + vSeed * 3.1);
+      level -= max(0.0, stain - 0.60) * 2.6 * slabIn;
+    }
+    if (vClass == 17.0) {
+      // yards too read worn once close: oil, tracks, stored things leave their patches
+      float slabIn = clamp((5.0 * uTilt.z - 2.2) / 3.5, 0.0, 1.0);
+      float stain = noiseAt(vPlace.xy * 0.03 + vSeed * 9.7);
+      level -= max(0.0, stain - 0.55) * 2.2 * slabIn;
     }
   }
   level -= cloudShade(vPlace.xy, ip);
@@ -414,8 +430,6 @@ void main() {
         bool glass = bay > open.x && bay < open.y && up > open.z && up < open.w;
         level += glass ? -1.0 : 0.8;
         if (!glass && up < 0.1) level -= 0.5;                                   // the slab line in the spandrel
-        // at night a whole floor of offices is at work, or is not, floor by floor
-        if (uNight > 0.0 && glass && hashAt(vec2(vLook.w * 7.13, floor(storeys) + float(archetype))) < uNight * 0.45) colour = uWindowLit;
       } else if (archetype == INDUSTRIAL) {
         if (up > open.z && up < open.w && fract(vFace.x / 1.2) > 0.12) colour = uWindow;     // a strip of windows under the eave
         level -= (fract(vFace.x / 0.4) > 0.5 ? 0.35 : 0.0);                                  // corrugated sheeting
@@ -473,8 +487,7 @@ void main() {
               else if (up >= 0.66 && up < 0.80 && inBay > 0.06 && inBay < 0.94) {
                 colour = uAwning + int(hashAt(vec2(vLook.w * 3.1, bayIndex)) * 3.0);               // 雨棚
               }
-              // 开着的铺面过去天黑也亮着灯
-              if (uNight > 0.0 && colour == uWindow && bayOpen > 0.3) colour = uWindowLit;
+              // 开着的铺面过去天黑也亮着灯（夜里那盏灯由下面的夜灯块统一回答）
             }
           } else {
             // 不是铺面的一层：一扇门，门上一个小雨罩；老住宅门洞上缘压暗
@@ -482,18 +495,54 @@ void main() {
             else if (inBay > 0.36 && inBay < 0.60 && up >= 0.80 && up < 0.88) level -= 0.6;
             else if ((archetype == WALKUP || archetype == FARMHOUSE || archetype == INDUSTRIAL) && up > 0.9) level -= 1.0;
           }
+          // 店招：每一间开张的铺面，雨棚之上挂一道自家色的招牌——近景读得出店
+          if (bayOpen >= 0.16 && inBay > 0.10 && inBay < 0.92 && up >= 0.84 && up < 0.96) {
+            colour = uAwning + int(hashAt(vec2(vLook.w * 3.1, bayIndex)) * 3.0);
+          }
         } else if (storeys < 1.32) {
-          // 二层墙脚的招牌带：底下那间是铺面的，就有一道自己的色；夜里亮成灯箱
+          // 二层墙脚的招牌带：底下那间是铺面的，就有一道自己的色
           bool shopBelow = archetype != TEMPLE && hashAt(vec2(vLook.w * 17.31, bayIndex * 3.77 + 1.1)) < 0.58;
           if (shopBelow && inBay > 0.08 && inBay < 0.92 && up > 0.52) {
             colour = uAwning + int(hashAt(vec2(vLook.w * 3.1, bayIndex)) * 3.0);
-            if (uNight > 0.0) colour = uWindowLit;
           }
-        } else if (uNight > 0.0 && colour == uWindow) {
-          // a home answers the night window by window: a little over half of them at full night
-          if (hashAt(vec2(vLook.w * 13.7, floor(storeys) * 3.11 + floor(bay * 4.0))) < uNight * 0.55) colour = uWindowLit;
         }
       }
+    }
+  }
+  // 夜里的灯，与 uDetail 无关：全景与城区档的楼也按窗回答——万家的灯火是夜景的底。白天
+  // （uNight 0）整块跳过，一个像素都不动；哈希与近景的夜灯同源，拉近视后一盏不挪
+  if (uNight > 0.0 && !roof && archetype >= 1 && archetype <= 10) {
+    float ns = (vWorld.z - vSize.x - uLift) / max(vSize.z, 2.0);
+    float nu = fract(ns);
+    float nb = fract(vFace.x / BAY[archetype - 1] + vLook.w);
+    vec4 no = OPEN[archetype - 1];
+    if (archetype == OFFICE || archetype == STATION) {
+      // 写字楼整层整层地点亮：玻璃在亮层的窗位里
+      if (nb > no.x && nb < no.y && nu > no.z && nu < no.w
+        && hashAt(vec2(vLook.w * 7.13, floor(ns) + float(archetype))) < uNight * 0.45) colour = uWindowLit;
+    } else if (archetype == INDUSTRIAL) {
+      if (nu > no.z && nu < no.w && fract(vFace.x / 1.2) > 0.12
+        && hashAt(vec2(vLook.w * 5.7, floor(ns) * 1.7)) < uNight * 0.3) colour = uWindowLit;
+    } else if (archetype != SHED) {
+      // 住家按窗回答
+      if (nb > no.x && nb < no.y && nu > no.z && nu < no.w
+        && hashAt(vec2(vLook.w * 13.7, floor(ns) * 3.11 + floor(nb * 4.0))) < uNight * 0.55) colour = uWindowLit;
+    }
+    float nBay = floor(vFace.x / BAY[archetype - 1] + vLook.w);
+    float nIn = nb;
+    if (ns < 1.0 && archetype != TEMPLE) {
+      float bayRand = hashAt(vec2(vLook.w * 17.31, nBay * 3.77 + 1.1));
+      if (bayRand < (vGround >= 1.0 ? 0.86 : 0.58)) {
+        float bayOpen = hashAt(vec2(vLook.w * 17.31, nBay * 3.77 + 2.4));
+        if (bayOpen >= 0.16) {
+          if (nIn > 0.10 && nIn < 0.90 && nu > 0.12 && nu < 0.66 && bayOpen > 0.3) colour = uWindowLit;   // 橱窗
+          else if (nIn > 0.10 && nIn < 0.92 && nu >= 0.84 && nu < 0.96) colour = uWindowLit;               // 店招亮成灯箱
+        }
+      }
+    } else if (ns < 1.32) {
+      // 二层招牌带夜里亮成灯箱，沿街一条亮线
+      bool shopBelow = archetype != TEMPLE && hashAt(vec2(vLook.w * 17.31, nBay * 3.77 + 1.1)) < 0.58;
+      if (shopBelow && nIn > 0.08 && nIn < 0.92 && nu > 0.52) colour = uWindowLit;
     }
   }
   if (roof && snowed(vFace.y > 0.97 ? 0.9 : 0.5, vWorld.xy, ip)) colour = uSnowIndex;   // more lies on a flat roof than on a slope
@@ -576,10 +625,12 @@ void main() {
   // The pools the street lamps cast on the ground at night. The page hands over the lamp heads near the
   // camera (world metres relative to the camera centre); each is projected back onto the screen and warms
   // the ground pixels inside its pool, in the engine's own manner: a stepped gain with the Bayer pattern
-  // at its edge. Only the ground answers; what stands above it keeps the dark.
+  // at its edge. Only the ground answers; what stands above it keeps the dark. The roads themselves
+  // answer too, with their own dim warmth: from any zoom the streets of the city at night read as
+  // strings of light, not as geometry tinted blue.
   lampLight: {
     vs: FULLSCREEN_VS,
-    fs: PREFIX + CITY_CAMERA + CLASS + /* glsl */`
+    fs: PREFIX + CITY_CAMERA + CLASS + NOISE + /* glsl */`
 uniform sampler2D uColor;
 uniform sampler2D uClass;               // r: ground, g: the ground class of each pixel
 uniform vec4 uLamps[64];                // x, y, z of a lamp head, relative to the camera centre
@@ -593,7 +644,15 @@ void main() {
   if (uNight < 0.2) return;
   vec4 cls = texelFetch(uClass, q, 0);
   if (!(isCovered(cls) && isGround(cls))) return;
+  float clsId = floor(cls.g * 255.0 + 0.5);
   vec2 here = vec2(float(q.x) + 0.5, uFrame.y - float(q.y) - 0.5);
+  // roads glow with their own dim warmth at night: the carriageways more, the walks less, broken up by
+  // a slow patchiness so a whole street never brightens at once
+  if (uNight > 0.45 && clsId >= 5.0 && clsId <= 10.0) {
+    float patchy = 0.55 + 0.9 * noiseAt(here * 0.011);
+    vec3 warm = clsId <= 8.0 ? vec3(1.30, 1.24, 1.10) : vec3(1.16, 1.13, 1.05);
+    color = floor(color * 255.0 * mix(vec3(1.0), warm, uNight * patchy)) / 255.0;
+  }
   float gain = 0.0;
   for (int k = 0; k < 64; k++) {
     if (k >= uLampCount) break;
@@ -603,9 +662,11 @@ void main() {
     float d = distance(here, px);
     if (d < radius) gain = max(gain, (1.0 - d / radius) * uNight);
   }
-  if (gain <= 0.0) return;
-  float step = gain > 0.62 ? 1.0 : gain > 0.3 ? 0.62 : 0.34;
-  outColor = vec4(floor(color * 255.0 * mix(vec3(1.0), vec3(1.55, 1.40, 0.92), step)) / 255.0, 1.0);
+  if (gain > 0.0) {
+    float step = gain > 0.62 ? 1.0 : gain > 0.3 ? 0.62 : 0.34;
+    color = floor(color * 255.0 * mix(vec3(1.0), vec3(1.55, 1.40, 0.92), step)) / 255.0;
+  }
+  outColor = vec4(color, 1.0);
 }`,
   },
 
@@ -686,6 +747,92 @@ void main() {
     || (dy2 < 4 && hashAt(vec2(float(col) + 2.3, float(dy2) + 5.7)) > 0.5);
   if (!dash) return;
   outColor = vec4(mix(color, vec3(0.86, 0.88, 0.92), 0.4), 1.0);
+}`,
+  },
+
+  // The night's reflections: every lamp head (and tower beacon) the page hands over drags a shimmering
+  // thread of light down the water it stands above — the classic sight of a city's lights doubled in its
+  // river. Screen-space: the thread hangs from the light's own pixel, wobbling by a pixel or two, and
+  // only water answers it. Frozen time freezes the wobble for the tests.
+  glints: {
+    vs: FULLSCREEN_VS,
+    fs: PREFIX + CITY_CAMERA + CLASS + NOISE + /* glsl */`
+uniform sampler2D uColor;
+uniform sampler2D uClass;
+uniform vec4 uLights[72];               // x, y, z of a light relative to the camera centre; w its seed
+uniform int uCount;
+uniform float uNight;
+out vec4 outColor;
+void main() {
+  ivec2 q = ivec2(gl_FragCoord.xy);
+  vec3 color = texelFetch(uColor, q, 0).rgb;
+  outColor = vec4(color, 1.0);
+  if (uNight < 0.4) return;
+  vec4 cls = texelFetch(uClass, q, 0);
+  if (!(isCovered(cls) && isGround(cls))) return;
+  float clsId = floor(cls.g * 255.0 + 0.5);
+  if (clsId < 1.0 || clsId > 4.0) return;            // only the water answers
+  vec2 here = vec2(float(q.x) + 0.5, uFrame.y - float(q.y) - 0.5);
+  float gain = 0.0;
+  for (int k = 0; k < 72; k++) {
+    if (k >= uCount) break;
+    vec3 s = project(uLights[k].xyz);
+    vec2 px = toPixels(s);
+    float len = 14.0 + 12.0 * uNight;
+    float dy = here.y - px.y;                        // the thread hangs below its light
+    if (dy < 0.5 || dy > len) continue;
+    float wobble = (hashAt(vec2(float(q.x), floor(dy * 2.0) + uLights[k].w * 37.0)) - 0.5) * 2.4;
+    if (abs(here.x + wobble - px.x) > 1.2) continue;
+    gain = max(gain, (1.0 - dy / len) * 0.8);
+  }
+  if (gain <= 0.0) return;
+  outColor = vec4(floor(color * 255.0 * mix(vec3(1.0), vec3(1.9, 1.7, 1.35), gain)) / 255.0, 1.0);
+}`,
+  },
+
+  // The clouds' bodies, to answer the cloud shade the ground already takes. They live only where nothing
+  // was drawn — the paper of the map, the sky of the walk: the model floats on white, the clouds float on
+  // the white (and their shadows stay on the ground). Each such pixel's ray is met with a plane at the
+  // clouds' height; the same field that paints the shadows (CLOUD's noise, the same drift) decides
+  // whether a cloud stands there. Frozen time holds them still.
+  clouds: {
+    vs: FULLSCREEN_VS,
+    fs: PREFIX + 'uniform vec4 uView;\n' + PIXEL + CITY_CAMERA + TABLES + NOISE + CLASS + /* glsl */`
+uniform sampler2D uColor;
+uniform sampler2D uClass;
+uniform float uTime;
+uniform float uCloud;
+uniform vec3 uLow;                      // the cloud's shaded belly
+uniform vec3 uHigh;                     // its lit top
+out vec4 outColor;
+void main() {
+  ivec2 q = ivec2(gl_FragCoord.xy);
+  vec3 color = texelFetch(uColor, q, 0).rgb;
+  outColor = vec4(color, 1.0);
+  if (uCloud < 0.5) return;
+  vec4 cls = texelFetch(uClass, q, 0);
+  if (isCovered(cls)) return;                        // the city keeps the cloud off itself
+  ivec2 ip = cpu(q);
+  float h = 600.0;                                   // the clouds' height, in metres
+  float u, v;
+  if (uWalk.x > 0.5) {
+    float sx = float(ip.x) + 0.5, sy = uFrame.y - float(ip.y) - 0.5;
+    u = sx * uWalk.y * uFrame.x / uFrame.y;
+    float pz = h - uWalk.z;
+    v = (sy * uWalk.y - pz * uTilt.x) / max(uTilt.y, 0.05);
+  } else {
+    u = (float(ip.x) + 0.5 - uFrame.x * 0.5) / uTilt.z;
+    v = ((uFrame.y * 0.5 - (float(ip.y) + 0.5)) / uTilt.z - h * uTilt.y) / max(uTilt.x, 0.05);
+  }
+  float rx = (u + v) * 0.7071067811865476, ry = (v - u) * 0.7071067811865476;
+  vec2 world = uCentre.xy + vec2(rx * uCentre.z + ry * uCentre.w, -rx * uCentre.w + ry * uCentre.z);
+  // the same field the shade uses: each body sits exactly over its own shadow
+  vec2 drift = world * 0.00035 + vec2(uTime * 0.0032, uTime * 0.0014);
+  float c = noiseAt(drift) * 0.62 + noiseAt(drift * 2.6 + 19.0) * 0.38;
+  float cover = uCloud > 1.5 ? 0.55 : 0.34;
+  float body = smoothstep(1.0 - cover * 0.92, 1.10 - cover * 0.92, c + (bayerAt(ip) - 0.5) * 0.12);
+  if (body <= 0.0) return;
+  outColor = vec4(mix(color, mix(uLow, uHigh, body), body), 1.0);
 }`,
   },
 
