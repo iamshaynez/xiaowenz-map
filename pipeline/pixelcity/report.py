@@ -29,7 +29,7 @@ from .classify import (
 from .ground import GROUND_COLOURS, Ground
 from .landmarks import cleared_around, cleared_mask
 from . import brands, names
-from .osm_extract import Layers
+from .osm_extract import Layers, POI_CATEGORIES, POI_KIND
 from .scene import in_water, unholdable
 from .terrain import load as load_terrain
 
@@ -214,7 +214,7 @@ def build(city, log=print):
     add("## 名字\n")
     add("页面搜索用的就是这一份：`data/baked/<id>/names.bin`，由 `pixelcity/names.py` 从 OpenStreetMap 的名字生成（含边距的原始数字见下）。楼高数据集不带名字，所以由它补出来的轮廓搜不到。\n")
     columns, course = names.read(city.baked / "names.bin")
-    kind_names = {names.LANDMARK: f"地标（名录里的 {columns['kinds'].count(names.LANDMARK)} 处）", names.ROAD: "道路", names.RAIL: "铁路", names.BUILDING: "建筑", names.PLACE: "地点", names.WATER: "水域", names.BRAND: f"品牌门店（{len(brands.TABLE)} 个品牌）"}
+    kind_names = {names.LANDMARK: f"地标（名录 + 自动收录共 {columns['kinds'].count(names.LANDMARK)} 处）", names.ROAD: "道路", names.RAIL: "铁路", names.BUILDING: "建筑", names.PLACE: "地点", names.WATER: "水域", names.BRAND: f"品牌门店（{len(brands.TABLE)} 个品牌）", names.POI: "店铺（名字可搜的）"}
     kinds = Counter(columns["kinds"])
     add(table(["类别", "数量"], [[kind_names[k], f"{v:,}"] for k, v in sorted(kinds.items())]))
     add("")
@@ -226,6 +226,9 @@ def build(city, log=print):
     shop_brands = Counter(columns["labels"][columns["label"][k]] for k in range(len(columns["names"])) if columns["kinds"][k] == names.BRAND)
     if shop_brands:
         add(f"- 品牌门店 {sum(shop_brands.values()):,} 家（{'、'.join(f'{name} {n}' for name, n in shop_brands.most_common(8))} 等），来自 OSM 的品牌标注，覆盖不全；每家门口有一块品牌色的小招牌，深入到街区档才画。品牌表在 `pixelcity/brands.py`。")
+    pois = Counter(columns["labels"][columns["label"][k]] for k in range(len(columns["names"])) if columns["kinds"][k] == names.POI)
+    if pois:
+        add(f"- 店铺与生活服务 {pois.total():,} 家有名字可搜（{'、'.join(f'{name} {n}' for name, n in pois.most_common(8))} 等），从 OSM 的 shop/amenity/tourism/leisure/healthcare/craft 标注来，覆盖不全；搜品类名（“咖啡”“药店”）也能出名单。类别表在 `pixelcity/osm_extract.py` 的 POI_CATEGORIES。")
     add(f"- 水面 {len(columns['sheets'])} 处：一条有名字的水道整个躺在一块没有名字的水面里时，这块水面认这条水道的名字，高亮画它的岸。")
     add(f"- 文件 {(city.baked / 'names.bin').stat().st_size / 1e6:.1f} MB，线路共 {len(course):,} 个点；页面打开三秒后取一次，搜索框先用上时就立刻取，不挡第一次出图。")
     add("")
@@ -234,9 +237,13 @@ def build(city, log=print):
     add("### OpenStreetMap 里有多少东西有名字\n")
     def named(rows):
         return sum(1 for _, tags in rows if tags.get("name"))
+    poi_rows = [item for item in osm.furniture if item[1] == POI_KIND]
+    poi_named = sum(1 for item in poi_rows if item[3])
     add(table(["", "总数", "有名字", "不同的名字"], [[label, f"{len(rows):,}", f"{named(rows):,}", f"{len({t['name'] for _, t in rows if t.get('name')}):,}"]
                                                    for label, rows in (("道路（段）", osm.roads), ("建筑轮廓", osm.buildings), ("地点（点和平面上的地名）", osm.places), ("土地利用多边形", osm.land),
                                                                        ("铁路（段）", osm.rail), ("水面多边形", osm.water), ("水道中心线（段）", osm.water_lines), ("品牌门店（点）", osm.brands))]))
+    if poi_rows:
+        add(f"店铺与生活服务（点）另有 {len(poi_rows):,} 个（{poi_named:,} 个有名字）：{'、'.join(f'{POI_CATEGORIES[key][1]} {sum(1 for item in poi_rows if item[2] == POI_CATEGORIES[key][0]) :,}' for key in sorted(POI_CATEGORIES, key=lambda k: POI_CATEGORIES[k][0]) if any(item[2] == POI_CATEGORIES[key][0] for item in poi_rows))}。每家门口一块品类色的招牌。")
     add("")
     add("路名看等级：\n")
     length, named_length = Counter(), Counter()
@@ -257,7 +264,8 @@ def build(city, log=print):
         models = sorted({(item.get("kit") or {}).get("model") for item in [row, *row.get("parts", [])] if item.get("kit")} - {None})
         names = {"pagoda": "塔", "pavilionTower": "楼阁", "archBridge": "石拱桥", "trussBridge": "桁架桥", "lotus": "体育场", "pearlTower": "东方明珠塔", "waibaidu": "钢桁拱桥", "flatiron": "船形大楼", "castleHall": "城堡楼", "pavilionCrown": "斗冠", "spireHall": "金顶展览塔", "openerTower": "开瓶器楼", "tierTower": "密檐塔楼", "archTheatre": "弧顶剧院", "domedHall": "穹角大楼", "gothicChurch": "双塔教堂", "globeHall": "金球"}
         return "、".join(names.get(m, m) for m in models) or "—"
-    add(table(["编号", "名称", "组", "对应 OSM 里的要素", "手工模型"], [[r["id"], r["title"], r["group"], r["source"].replace("OpenStreetMap: ", ""), built(r)] for r in landmarks]))
+    listed = [r for r in landmarks if not r.get("auto")]     # 自动收录的（99-xx）不逐个列表，上面一行合计里有数
+    add(table(["编号", "名称", "组", "对应 OSM 里的要素", "手工模型"], [[r["id"], r["title"], r["group"], r["source"].replace("OpenStreetMap: ", ""), built(r)] for r in listed]))
     add("")
     add("地标的坐标全部从 OpenStreetMap 按名字查出来（`pixelcity/landmarks.py`，地标表在 `cities/<id>/landmarks.json`），没有一个凭记忆写。模型尺寸：塔高、层数取公开数字，其余（檐口出挑、塔身收分、各层高度）按形制估。\n")
     add("## 推断清单\n")

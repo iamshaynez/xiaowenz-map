@@ -291,7 +291,11 @@ function treePits(tile, colours, out) {
 
 // OSM 真点的类别号（osm_extract.py 的 FURNITURE_KINDS / POI）：页面按点替换规矩派生的那几样
 const NODE_SIGNAL = 0, NODE_CROSSING = 1, NODE_BUS_STOP = 2, NODE_BENCH = 3, NODE_WASTE = 4, NODE_BIKES = 5,
-  NODE_BOLLARD = 7, NODE_GATE = 8, NODE_CABINET = 9, NODE_SUBWAY = 12, NODE_POI = 20, NODE_FOOD = 21, NODE_SERVICE = 22;
+  NODE_BOLLARD = 7, NODE_GATE = 8, NODE_CABINET = 9, NODE_SUBWAY = 12, NODE_POI = 20;
+// 店铺 POI 十类的招牌板色（osm_extract.py 的 POI_CATEGORIES 同序）：餐饮红、咖啡茶饮绿、便利超市蓝、
+// 零售金、药店白、银行邮局藏青、住宿橙、健身娱乐青、文化暗红、生活服务灰白。夜里亮成灯箱
+const POI_BOARD = ['red', 'awningGreen', 'blue', 'gold', 'white', 'navy', 'orange', 'teal', 'awningRed', 'pale'];
+const POI_MAX = 80;                      // 一块瓦片最多立多少块品类招牌（街区档的实例预算）
 const STREET_NONE = 0, STREET_COMMERCIAL = 1, STREET_OLD = 2, STREET_TOURIST = 3;
 
 // 一条线附近最近一段路的方向与路面高（信号灯与店招要贴着路的方向立）
@@ -323,7 +327,6 @@ function realNodes(tile, colours, clearances, out, lit) {
   if (!nodes?.count) return false;
   const e = new Emitter(colours, tile, out), f = new Emitter(colours, tile, lit);
   let poi = 0;
-  const board = [colours.red, colours.blue, colours.green];
   for (let k = 0; k < nodes.count; k++) {
     const x = tile.x0 + nodes.x[k], y = tile.y0 + nodes.y[k];
     if (clearances.some(([cx, cy, r]) => (x - cx) * (x - cx) + (y - cy) * (y - cy) < r * r)) continue;
@@ -357,13 +360,15 @@ function realNodes(tile, colours, clearances, out, lit) {
       e.box(x, y, z, 1, 0, 0.6, 0.12, 2.2, colours.dark);
     } else if (kind === NODE_CABINET) {
       e.box(x, y, z, 1, 0, 0.5, 0.23, 1.15, colours.cabinet);
-    } else if (kind >= NODE_POI && poi < 44) {
+    } else if (kind >= NODE_POI && poi < POI_MAX) {
       poi++;
       const road = nearestRoad(tile, x, y, [5, 6, 7, 8, 9]);
       const tx = road ? road.tx : 1, ty = road ? road.ty : 0;
       const zx = tile.surfaceAt ? tile.surfaceAt(x, y) : (road ? road.z : z);
       e.box(x, y, zx, tx, ty, 0.05, 0.05, 2.3, colours.metal);
-      e.box(x, y, zx + 1.85, tx, ty, 0.30, 0.03, 0.55, board[nodes.category[k] % 3]);
+      const board = colours[POI_BOARD[Math.min(nodes.category[k], POI_BOARD.length - 1)]] || colours.gold;
+      e.box(x, y, zx + 1.85, tx, ty, 0.30, 0.03, 0.55, board);
+      f.box(x, y, zx + 1.85, tx, ty, 0.31, 0.05, 0.57, colours.lit, colours.lit, 6);        // 夜里灯箱
     }
   }
   return true;

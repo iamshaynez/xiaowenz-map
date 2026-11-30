@@ -67,6 +67,7 @@ import numpy
 import shapely
 
 from . import brands, compact, ground
+from .osm_extract import POI_CATEGORIES
 from .city import MARGIN_M, PALETTE, TILE_M, of, tile_index
 from . import trees as tree_data
 from .bake import (
@@ -162,20 +163,22 @@ def mesh_section(vertices, indices, height_stored):
 
 
 def brands_section(shops, bases, x0, y0, colour_index):
-    """The brand shops of one tile (pixelcity/brands.py): count (u32), version (u8, 4), then 9 bytes each:
+    """The brand shops of one tile (pixelcity/brands.py): count (u32), version (u8, 5), then 9 bytes each:
     x, y relative to the tile's corner (i16, 4 cm), the height the board hangs at (i16, 2.5 cm — the top of
     the building the shop stands in, so that the sign rides the roofline and stays seen), and the palette
     index of the board's colour, of the mark's colour, and the brand's number (its place in brands.TABLE —
     the page's atlas of pixel logos, app/src/landmarks/brandmarks.js, is laid out in the same order). The
     version is there so that a page of one bake and tiles of another pass each other by: the reader leaves
-    the brands of a version it does not know out, and no sign is drawn."""
+    the brands of a version it does not know out, and no sign is drawn. Version 5 is the 73-brand table: a
+    page from before it reads no brands at all from these tiles, and this page reads none from a 4-version
+    tile (whose mark numbers mean another table)."""
     rows = []
     for (geom, tags), base in zip(shops, bases, strict=True):
         xy = compact.i16([geom.x - x0, geom.y - y0], compact.XY_PER_M, "a brand shop's place in its tile")
         z = compact.i16([base], compact.Z_PER_M, "a brand shop's sign height")
         rows.append(struct.pack("<hhhBBB", int(xy[0]), int(xy[1]), int(z[0]), colour_index[brands.colour(tags["brand_id"])],
                                 colour_index[brands.accent(tags["brand_id"])], brands.mark(tags["brand_id"])))
-    return struct.pack("<IB", len(rows), 4) + b"".join(rows)
+    return struct.pack("<IB", len(rows), 5) + b"".join(rows)
 
 
 def base_section(city, x0, y0, cover):
@@ -432,7 +435,8 @@ def bake(city, limit=None, log=print):
     with open(work / "buildings.pkl", "rb") as f:
         buildings = pickle.load(f)
     grid, info = load_terrain(work / "terrain.bin")
-    classify(city, buildings, grid, info, log=log)
+    osm = Layers.load(work / "osm.pkl")             # the blocks (land use) say what a building is when its own tags do not
+    classify(city, buildings, grid, info, land=osm.land, log=log)
     height = surface(grid, info, TILE_M / TERRAIN_CELLS)       # the ground as the app draws it: everything laid on it follows the mesh, not the DEM
     ground_data = Ground.load(work / "ground.pkl")
     # the construction sites, indexed once for the tile loop: hoardings and cranes stand where OSM says
@@ -447,7 +451,6 @@ def bake(city, limit=None, log=print):
     region_polygon = shapely.Polygon(city.corners()).buffer(60.0)
     inside = shapely.contains_xy(region_polygon, trees["x"], trees["y"])
     trees = trees[inside]
-    osm = Layers.load(work / "osm.pkl")
     palette = json.loads(PALETTE.read_text(encoding="utf-8"))["colours"]
     colour_index = {name: i for i, name in enumerate(palette)}
 
@@ -504,7 +507,8 @@ def bake(city, limit=None, log=print):
                          for b, f, x, y in zip(buildings, flags, cx, cy, strict=True)], dtype=numpy.float64)
     # 街道档的三列：哪几条边临街（车行道三米内）、一层是不是铺面（按标签）、楼自己的一个花样字节
     frontage = compute_frontage(geoms, ground_data)
-    ground_use = numpy.asarray([1 if (b["tags"].get("shop") or b["tags"].get("amenity") in ("restaurant", "cafe", "fast_food", "bar", "pub", "bank", "pharmacy", "fuel"))
+    ground_use = numpy.asarray([1 if (b["tags"].get("shop") or b["tags"].get("amenity") in ("restaurant", "cafe", "fast_food", "bar", "pub", "bank", "pharmacy", "fuel")
+                                      or b.get("block") == "commerce")     # a mapped shopping district opens its street walls
                                 else (2 if b["tags"].get("building") in ("commercial", "retail", "office") or b["tags"].get("office") else 0) for b in buildings])
     variant = numpy.asarray([(int(b["seed"]) * 37 + int(b["levels"]) * 11) % 256 for b in buildings], dtype=numpy.int64)
     cleared = flag_cleared(props, clears)
@@ -621,8 +625,8 @@ def bake(city, limit=None, log=print):
         facade_starts = numpy.zeros(nx_tiles * ny_tiles + 1, dtype=numpy.int64)
     # the street furniture the map has real points for, by tile; a node of the margin that no tile's 16-bit
     # corner can hold is left out (it stands past what a tile can name, as the brands' shops do)
-    node_x = numpy.asarray([point.x for point, _, _ in osm.furniture], dtype=numpy.float64) if osm.furniture else numpy.zeros(0)
-    node_y = numpy.asarray([point.y for point, _, _ in osm.furniture], dtype=numpy.float64) if osm.furniture else numpy.zeros(0)
+    node_x = numpy.asarray([point.x for point, *_ in osm.furniture], dtype=numpy.float64) if osm.furniture else numpy.zeros(0)
+    node_y = numpy.asarray([point.y for point, *_ in osm.furniture], dtype=numpy.float64) if osm.furniture else numpy.zeros(0)
     ntx = numpy.clip(numpy.floor(node_x / TILE_M).astype(numpy.int64), tx0, tx0 + nx_tiles - 1)
     nty = numpy.clip(numpy.floor(node_y / TILE_M).astype(numpy.int64), ty0, ty0 + ny_tiles - 1)
     holdable = (numpy.abs(node_x - ntx * TILE_M) <= 32767 / compact.XY_PER_M) & (numpy.abs(node_y - nty * TILE_M) <= 32767 / compact.XY_PER_M)
@@ -713,6 +717,7 @@ def bake(city, limit=None, log=print):
         "coarseTolerance": 1.5,
         "buildings": real, "leftOutOfWater": int(afloat.sum()), "repeatedOutlines": repeated, "rooftopProps": len(roof_rows),
         "facadeBoxes": len(facade_rows), "furnitureNodes": len(osm.furniture),
+        "poiCategories": [{"label": label, "colour": colour} for _name, (num, label, colour) in sorted(POI_CATEGORIES.items(), key=lambda item: item[1][0])],
         "frontageBuildings": int((frontage != 0).sum()), "groundFloorShops": int((ground_use == 1).sum()),
         "streetKinds": {"commercial": sum(1 for _, _, _, _, k in moving if k == 1), "oldStreet": sum(1 for _, _, _, _, k in moving if k == 2),
                         "tourist": sum(1 for _, _, _, _, k in moving if k == 3)},

@@ -55,11 +55,12 @@ from shapely.strtree import STRtree
 from . import brands, compact, ground
 from .city import TILE_M, of
 from .bake import FORMAT, MAGIC, TERRAIN_CELLS, container, surface
-from .osm_extract import Layers
+from .osm_extract import Layers, POI_CATEGORIES, POI_KIND
 from .terrain import load as load_terrain
 
-LANDMARK, ROAD, RAIL, BUILDING, PLACE, WATER, BRAND = range(7)
-KIND_LABELS = ("landmarks", "roads", "railways", "buildings", "places", "water", "brand shops")
+LANDMARK, ROAD, RAIL, BUILDING, PLACE, WATER, BRAND, POI = range(8)
+KIND_LABELS = ("landmarks", "roads", "railways", "buildings", "places", "water", "brand shops", "shops & services")
+POI_LABELS = [POI_CATEGORIES[key][1] for key in sorted(POI_CATEGORIES, key=lambda k: POI_CATEGORIES[k][0])]
 JOIN_M = 1000.0                # ways of one name this close together are one road (a stretch between them is left unnamed); a name reused lies further
 SAME_M = 80.0                  # a node, an outline and a piece of ground of one name this close together are one thing
 UNDER_LANDMARK_M = 150.0       # what lies this close to a landmark and is called what the landmark is, is that landmark
@@ -306,6 +307,11 @@ def _features(osm, area):
     for geom, tags in osm.brands:
         # a chain shop: found by its store's name and by the brand's (the brand rides in as alt_name)
         add(BRAND, "brand", geom, tags, brands.category(tags["brand_id"]))
+    for point, kind, category, name in osm.furniture:
+        # a shop or eatery mapped as a point: found by its own name, and by what it is (the category's
+        # label rides in as an alt_name, so “咖啡” lists the cafes)
+        if kind == POI_KIND and name:
+            add(POI, "shop", point, {"name": name, "alt_name": POI_LABELS[category]}, POI_LABELS[category])
     return out
 
 
@@ -519,7 +525,7 @@ def collect(city, osm, landmarks, height, aliases=None, log=print):
     packed = numpy.empty(len(course), dtype=POINT)
     packed["x"], packed["y"] = course[:, 0].astype("<f4"), course[:, 1].astype("<f4")
     packed["z"] = compact.i16(course[:, 2], compact.DECK_Z_PER_M, "the height of a point of a named line")
-    count = {kind: sum(1 for entry in entries if entry["kind"] == kind) for kind in range(7)}
+    count = {kind: sum(1 for entry in entries if entry["kind"] == kind) for kind in range(8)}
     log("names: " + ", ".join(f"{label} {count[kind]}" for kind, label in enumerate(KIND_LABELS))
         + f"; {len(borne)} names borne by more than one, {len(columns['sheets'])} of them sheets of water; {len(points)} lines, {len(course)} points")
     return columns, packed

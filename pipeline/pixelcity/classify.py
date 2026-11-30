@@ -103,14 +103,55 @@ def in_historic_villages(city, cx, cy):
     return village
 
 
-def classify(city, buildings, terrain, terrain_info, landmarks=None, log=print):
-    """Fill in archetype, levels, height, floor height, roof, colours and base elevation for every building."""
+# the blocks the map itself knows about (OSM land polygons): a factory zone, a shopping district, a
+# campus, a hospital ground. Which a building stands in decides what kind it is when the map says
+# nothing about the building itself — the same real-world consistency the look circles bring, but
+# from where the map draws the blocks instead of where the city's definition circles them.
+BLOCK_KINDS = ("industrial", "commerce", "campus", "hospital")
+INDUSTRIAL_LANDUSE = ("industrial", "port", "railway", "brownfield", "landfill", "quarry", "garages")
+COMMERCE_LANDUSE = ("commercial", "retail", "office")
+CAMPUS_AMENITY = ("school", "university", "college", "kindergarten", "research_institute")
+HOSPITAL_AMENITY = ("hospital", "clinic")
+
+
+def block_masks(land, cx, cy):
+    """-> {kind: which of these points (world metres) lie in a mapped block of that kind}."""
+    out = {kind: numpy.zeros(len(cx), dtype=bool) for kind in BLOCK_KINDS}
+    if not land:
+        return out
+    unions = {kind: shapely.union_all(polys) for kind, polys in _block_polygons(land).items()}
+    for kind, union in unions.items():
+        out[kind] = shapely.contains_xy(union, cx, cy)
+    return out
+
+
+def _block_polygons(land):
+    """The land polygons of each block kind, grouped once."""
+    groups = {kind: [] for kind in BLOCK_KINDS}
+    for geom, tags in land:
+        use, amenity = tags.get("landuse"), tags.get("amenity")
+        if use in INDUSTRIAL_LANDUSE:
+            groups["industrial"].append(geom)
+        elif use in COMMERCE_LANDUSE:
+            groups["commerce"].append(geom)
+        elif amenity in CAMPUS_AMENITY:
+            groups["campus"].append(geom)
+        elif amenity in HOSPITAL_AMENITY:
+            groups["hospital"].append(geom)
+    return {kind: polys for kind, polys in groups.items() if polys}
+
+
+def classify(city, buildings, terrain, terrain_info, landmarks=None, land=None, log=print):
+    """Fill in archetype, levels, height, floor height, roof, colours and base elevation for every building.
+    `land`: the city's mapped land polygons (osm_extract's layer), for the block kinds a factory zone or a
+    shopping district is known by; without them the look circles and the form decide alone."""
     geoms = numpy.asarray([b["geom"] for b in buildings], dtype=object)
     centres = shapely.centroid(geoms)
     cx, cy = shapely.get_x(centres), shapely.get_y(centres)
     area = shapely.area(geoms)
     historic, modern, village = _zone_masks(city, cx, cy)
     grounds = in_temple_grounds(city, cx, cy)
+    blocks = block_masks(land, cx, cy)
     # the ground as the app draws it: a building stands on the mesh, and on a slope its base is the lowest
     # ground around its outline, half a metre lower, so that no gap shows under its walls
     on_ground = surface(terrain, terrain_info, TILE_M / TERRAIN_CELLS)
@@ -189,15 +230,37 @@ def classify(city, buildings, terrain, terrain_info, landmarks=None, log=print):
                 archetype = JIANGNAN          # and so it is a house of the village kind, white walls and dark tiles
             floor = FLOOR_M[archetype]
             metres = levels * floor
+        # the block a building stands in says what it is when the map says nothing about the building: a
+        # factory zone's tall box is a plant hall, a shopping district's mid-rise is a shop building, a
+        # campus or hospital ground's tower is a faculty block or a ward. A height the map gave itself
+        # stays (a plant hall that tall stands); inferred heights come down to what the block can have.
+        block = next((kind for kind in BLOCK_KINDS if blocks[kind][n]), "")
+        if block == "industrial" and archetype in (WALKUP, FARMHOUSE, TOWER, OFFICE) and area[n] > 250 \
+                and not name.endswith(HALL_NAMES):
+            archetype = INDUSTRIAL
+            if b["height_source"] == "inferred":
+                levels = min(levels, 2)
+            floor, metres = FLOOR_M[archetype], levels * floor
+        elif block == "commerce" and archetype in (WALKUP, FARMHOUSE) and levels >= 4:
+            archetype = OFFICE                       # a shop building over the street's shops
+            floor, metres = FLOOR_M[archetype], levels * floor
+        elif block in ("campus", "hospital") and archetype in (TOWER, OFFICE) and b["height_source"] == "inferred":
+            archetype = PUBLIC
+            levels = min(levels, 7 if block == "campus" else 14)
+            floor, metres = FLOOR_M[archetype], levels * floor
 
         roof, wall, roof_colour, colours = _materials(archetype, levels, area[n], historic[n], modern[n], seed, tags)
         if osm_roof is not None:
             roof = osm_roof
             roof_colour = ROOF_COLOURS.get(str(tags.get("roof:colour", "")).lower(), roof_colour)
         b.update(archetype=archetype, levels=int(levels), height=float(metres), floor=floor, roof=roof, wall=wall,
-                 roof_colour=roof_colour, colours=colours, seed=seed, base=float(base[n]), historic=bool(historic[n]))
+                 roof_colour=roof_colour, colours=colours, seed=seed, base=float(base[n]), historic=bool(historic[n]),
+                 block=block)
         counts[archetype] = counts.get(archetype, 0) + 1
-    log("archetypes: " + ", ".join(f"{ARCHETYPE_NAMES[k]} {v}" for k, v in sorted(counts.items())) + f"; {capped} houses in villages brought down to {VILLAGE_LEVELS} storeys; {halls} halls of temples given a hall's height; {pitched} houses under a roof written down on the spot")
+    block_counts = {kind: int(blocks[kind].sum()) for kind in BLOCK_KINDS}
+    log("archetypes: " + ", ".join(f"{ARCHETYPE_NAMES[k]} {v}" for k, v in sorted(counts.items()))
+        + f"; {capped} houses in villages brought down to {VILLAGE_LEVELS} storeys; {halls} halls of temples given a hall's height; {pitched} houses under a roof written down on the spot"
+        + "; blocks from the map: " + ", ".join(f"{kind} {count}" for kind, count in block_counts.items()))
     return buildings
 
 

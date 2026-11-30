@@ -275,7 +275,9 @@ export function readBase(section) {
 export function readBrands(section) {
   const { view, offset } = section;
   const count = view.getUint32(offset, true);
-  if (view.getUint8(offset + 4) !== 4) return { count: 0, records: new Uint8Array(0) };
+  // 5 是 73 个品牌的表：mark 号是品牌在表里的序号，两张表对不上就一张招牌都不画（版本让位，
+  // scene.brands_section 的说明）。旧数据（4）等新数据发布，旧页面等新页面发布
+  if (view.getUint8(offset + 4) !== 5) return { count: 0, records: new Uint8Array(0) };
   const records = new Uint8Array(count * 16), data = new DataView(records.buffer);
   let at = offset + 5;
   for (let k = 0; k < count; k++, at += 9) {
@@ -327,15 +329,17 @@ export function readFacades(section) {
   return ownCopy(section, 4, count * 48).buffer;
 }
 
-// NODE: the street furniture the map has real points for (osm_extract.py): u32 count, then 6 bytes a node —
-// x, y relative to the tile's corner (i16, 4 cm), the kind, the category (what colour a shop's board is).
+// NODE: the street furniture the map has real points for (osm_extract.py): u32 count, then 7 bytes a
+// node — x, y relative to the tile's corner (i16, 4 cm), the kind, the category (what colour a shop's
+// board is), one spare byte. The bake has written 7 bytes a node since the section existed (M2); the
+// reader here once stepped 6 and every real node after the first stood where the drift put it.
 // -> { x, y, kind, category, count }
 export function readNodes(section) {
   const { view, offset } = section;
   const count = view.getUint32(offset, true);
   const x = new Float32Array(count), y = new Float32Array(count), kind = new Uint8Array(count), category = new Uint8Array(count);
   let at = offset + 4;
-  for (let k = 0; k < count; k++, at += 6) {
+  for (let k = 0; k < count; k++, at += 7) {
     x[k] = view.getInt16(at, true) / XY_PER_M;
     y[k] = view.getInt16(at + 2, true) / XY_PER_M;
     kind[k] = view.getUint8(at + 4);

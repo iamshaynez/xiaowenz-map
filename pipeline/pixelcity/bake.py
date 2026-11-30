@@ -447,9 +447,10 @@ def facade_section(records, ox, oy):
 def nodes_section(nodes, ox, oy):
     """The street furniture the map has real points for, as the page's furniture section reads them: u32
     count, then 6 bytes a node — x, y relative to the tile's corner (i16, 4 cm), the kind, and the
-    category (what colour a shop's signboard is; 255 where the kind has none)."""
+    category (what colour a shop's signboard is; 255 where the kind has none). The tuples' fourth field,
+    a POI's own name for the search, is not stored here: it went into names.bin."""
     rows = []
-    for point, kind, category in nodes:
+    for point, kind, category, _name in nodes:
         xy = compact.i16([point.x - ox, point.y - oy], compact.XY_PER_M, "a furniture node's place in its tile")
         rows.append(struct.pack("<hhBBB", int(xy[0]), int(xy[1]), int(kind), int(category) & 255, 0))
     return struct.pack("<I", len(rows)) + b"".join(rows)

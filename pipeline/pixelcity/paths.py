@@ -41,16 +41,40 @@ def street_kind_of(city, x, y):
     return STREET_NONE
 
 
+def street_kinds(city, osm):
+    """-> f(x, y): a street's kind of life at a point of the world. The city's own circles speak first
+    (old street, tourist, commercial — cities/<id>/city.json "look"), then the mapped retail and
+    commercial blocks: where the map says the shops are, the street sells. Elsewhere, none."""
+    from .classify import circles
+    ring = []
+    for kind, name in ((STREET_OLD, "oldStreet"), (STREET_TOURIST, "tourist"), (STREET_COMMERCIAL, "commercial")):
+        for circle in circles(city, name):
+            ring.append((kind, circle["x"], circle["y"], circle["radius"]))
+    commerce = [geom for geom, tags in getattr(osm, "land", ()) if tags.get("landuse") in ("retail", "commercial")]
+    blocks = shapely.union_all(commerce) if commerce else None
+    prepared = shapely.prepared.prep(blocks) if blocks is not None and not blocks.is_empty else None
+
+    def at(x, y):
+        for kind, cx, cy, radius in ring:
+            if (x - cx) ** 2 + (y - cy) ** 2 <= radius * radius:
+                return kind
+        if prepared is not None and prepared.contains(shapely.Point(x, y)):
+            return STREET_COMMERCIAL
+        return STREET_NONE
+    return at
+
+
 def collect(ground_data, osm, city, height, lake_routes=(), log=print):
     """-> list of (line, class, width, heights, kind) in world metres; heights: a sampler giving the line's level."""
     lines = []
+    kind_of = street_kinds(city, osm)
 
     def add(line, cls, width, level):
         """Keep a line as its parts, each a line of its own: a way cut in two by the region's edge moves nothing across the gap."""
         for part in shapely.get_parts(line):
             if not part.is_empty:
                 middle = part.interpolate(0.5, normalized=True)
-                kind = street_kind_of(city, middle.x, middle.y) if cls in CAR_CLASSES + FOOT_CLASSES else STREET_NONE
+                kind = kind_of(middle.x, middle.y) if cls in CAR_CLASSES + FOOT_CLASSES else STREET_NONE
                 lines.append((part, int(cls), float(width), level, kind))
 
     # streets. ground.py kept the centrelines but not the tags; a centreline's middle lies on the mapped

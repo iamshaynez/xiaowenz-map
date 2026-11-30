@@ -74,7 +74,56 @@ FURNITURE_KINDS = {"traffic_signals": 0, "crossing": 1, "bus_stop": 2, "bench": 
                    "parking": 6, "bollard": 7, "gate": 8, "street_cabinet": 9, "power": 10, "information": 11,
                    "subway_entrance": 12, "motorcycle_parking": 13, "stop": 15, "give_way": 16, "street_lamp": 17}
 POI_KIND = 20                     # a shop or eatery mapped as a point: a signboard of its category's colour
-POI_COLOUR = {21: 0, 22: 1, 20: 2}   # food warm, service cool, retail green
+
+# structures the page builds little models for (a stadium's bowl, a ferris wheel, a cooling tower): the
+# bake writes them to facilities.json and the page stands its kits on them, as it does for landmarks
+FACILITY_KINDS = {"leisure": ("stadium",), "attraction": ("ferris_wheel",),
+                  "man_made": ("chimney", "cooling_tower", "silo", "storage_tank", "gasometer"),
+                  "aeroway": ("helipad",)}
+
+# The categories of shopfront city life the map draws a signboard for: what a POI point is. The number is
+# what the bake writes into the tile's NODE section (the category byte); the page paints the signboard in
+# the category's colour (names into the central palette, all already there) and searches by the label.
+# OSM's own coverage decides how many of each a city gets: China's food-and-drink lives mostly on
+# amenity=*, so the amenity table carries more than half of what the shop table once did alone.
+POI_CATEGORIES = {
+    "food":     (0, "餐饮", "brand_red"),
+    "cafe":     (1, "咖啡茶饮", "awning_green"),
+    "market":   (2, "便利超市", "brand_blue"),
+    "retail":   (3, "零售", "brand_gold"),
+    "pharmacy": (4, "药店", "panel_white"),
+    "bank":     (5, "银行邮局", "brand_navy"),
+    "hotel":    (6, "住宿", "brand_orange"),
+    "leisure":  (7, "健身娱乐", "glass_teal"),
+    "culture":  (8, "文化", "awning_red"),
+    "service":  (9, "生活服务", "concrete_pale"),
+}
+POI_AMENITY = {
+    "restaurant": "food", "fast_food": "food", "food_court": "food", "bar": "food", "pub": "food", "ice_cream": "food",
+    "cafe": "cafe",
+    "pharmacy": "pharmacy", "bank": "bank", "atm": "bank", "post_office": "bank",
+    "cinema": "culture", "theatre": "culture", "nightclub": "culture", "arts_centre": "culture",
+    "fuel": "service", "clinic": "service", "dentist": "service", "doctors": "service", "veterinary": "service",
+    "car_repair": "service", "car_wash": "service", "driving_school": "service", "travel_agent": "service",
+    "coworking_space": "service", "funeral_directors": "service",
+    "internet_cafe": "leisure",
+}
+POI_TOURISM = {"hotel": "hotel", "motel": "hotel", "guest_house": "hotel", "hostel": "hotel", "apartment": "hotel",
+               "museum": "culture", "gallery": "culture"}
+POI_LEISURE = {"fitness_centre", "swimming_pool", "sports_centre", "dance", "bowling_alley", "escape_game",
+               "amusement_arcade", "miniature_golf", "trampoline_park", "tanning"}
+POI_HEALTHCARE = {"pharmacy": "pharmacy", "clinic": "service", "dentist": "service", "doctor": "service",
+                  "physiotherapist": "service", "optometrist": "service", "psychotherapist": "service", "veterinary": "service",
+                  "blood_donation": "service", "sample_collection": "service", "midwife": "service"}
+POI_SHOP = {"convenience": "market", "supermarket": "market", "greengrocer": "market", "kiosk": "market",
+            "beverages": "market", "alcohol": "market",
+            "bakery": "food", "pastry": "food", "deli": "food", "bread": "food", "chocolate": "food", "coffee": "cafe", "tea": "cafe",
+            "pet": "service", "laundry": "service", "dry_cleaning": "service", "tailor": "service", "repair": "service",
+            "electronics_repair": "service", "car_repair": "service", "car": "service", "car_parts": "service"}
+# a shop of another kind is retail; a shop said only as shop=yes too
+POI_SHOP_DEFAULT = "retail"
+# tags that say the shop is gone: no signboard for what has shut (the buildings' own shutters tell that story)
+POI_GONE_PREFIXES = ("disused:", "abandoned:", "was:", "demolished:", "construction:", "proposed:")
 
 
 
@@ -90,6 +139,7 @@ class Layers:
         self.places = []        # points and polygons with a name worth showing
         self.furniture = []     # points: street furniture the map has real nodes for (signals, crossings, benches, POIs)
         self.brands = []        # points: the chain-brand shops the table in brands.py knows (pixelcity.brands)
+        self.facilities = []    # points and polygons: the structures the page builds models for (osm_extract.FACILITY_KINDS)
         self.meta = {}
 
     def save(self, path):
@@ -114,6 +164,27 @@ def place_kind(tags):
     return None
 
 
+def poi_category(tags):
+    """Which category of shopfront life (a number into POI_CATEGORIES) these tags name, or None.
+    A brand shop is not one (it gets its own signboard from the brands layer); a shop tagged as gone
+    (disused:* and friends) is not one either."""
+    keys = (key.k if hasattr(key, "k") else key for key in tags)      # osmium's tags iterate as Tag records, a dict as strings
+    if any(key.startswith(POI_GONE_PREFIXES) for key in keys):
+        return None
+    amenity, shop, tourism, leisure, healthcare, craft = (tags.get(key) for key in ("amenity", "shop", "tourism", "leisure", "healthcare", "craft"))
+    for value, kind in ((amenity, POI_AMENITY.get(amenity)), (tourism, POI_TOURISM.get(tourism)),
+                        (healthcare, POI_HEALTHCARE.get(healthcare))):
+        if kind is not None:
+            return POI_CATEGORIES[kind][0]
+    if leisure in POI_LEISURE:
+        return POI_CATEGORIES["leisure"][0]
+    if craft:
+        return POI_CATEGORIES["service"][0]
+    if shop and shop not in ("mall", "department_store"):
+        return POI_CATEGORIES[POI_SHOP.get(shop, POI_SHOP_DEFAULT)][0]
+    return None
+
+
 def is_water(tags):
     return (tags.get("natural") in NATURAL_WATER or "water" in tags or tags.get("waterway") == "riverbank"
             or tags.get("landuse") in WATER_LANDUSE)
@@ -123,7 +194,27 @@ def is_land(tags):
     return bool("landuse" in tags or tags.get("natural") in NATURAL_LAND or tags.get("leisure") in LEISURE_LAND
                 or tags.get("amenity") in AMENITY_LAND or tags.get("power") in POWER_LAND or tags.get("man_made") in MADE_LAND
                 or tags.get("tourism") in TOURISM_LAND or tags.get("place") in ("island", "islet")
-                or tags.get("boundary") in ("protected_area", "national_park") or tags.get("highway") in ("services", "rest_area"))
+                or tags.get("boundary") in ("protected_area", "national_park") or tags.get("highway") in ("services", "rest_area")
+                or tags.get("aeroway") in ("runway", "taxiway", "apron", "aerodrome"))
+
+
+def facility(tags):
+    """-> (key, value) when these tags name a structure the page builds a model for, or None."""
+    for key, values in FACILITY_KINDS.items():
+        if tags.get(key) in values:
+            return key, tags[key]
+    return None
+
+
+def facility_religion(tags):
+    """-> 'church' or 'mosque' when a place of worship says which, else None: the page crowns the
+    building with a spire or a dome (a religion named on a building or on its amenity)."""
+    religion = tags.get("religion") or (str(tags.get("denomination") or "").lower(),)[0]
+    if religion in ("christian",):
+        return "church"
+    if religion in ("muslim",):
+        return "mosque"
+    return None
 
 
 class Extractor(osmium.SimpleHandler):
@@ -187,7 +278,8 @@ class Extractor(osmium.SimpleHandler):
         if brand is not None:
             self.layers.brands.append((Point(x, y), self._brand_tags(tags, brand)))
         # street furniture and POIs mapped as points: the page's signals, benches and shopfronts stand
-        # on these where the map has them
+        # on these where the map has them. The POI's own name rides along for the search; the other
+        # street furniture has none. A shop of one of the table's brands gets only the brand's signboard.
         kind = FURNITURE_KINDS.get(tags.get("highway", "")) if "highway" in tags else None
         if kind is None:
             kind = FURNITURE_KINDS.get(tags.get("barrier", "")) if "barrier" in tags else None
@@ -201,11 +293,15 @@ class Extractor(osmium.SimpleHandler):
             kind = FURNITURE_KINDS["subway_entrance"]
         if kind is None:
             kind = FURNITURE_KINDS.get(tags.get("amenity", "")) if "amenity" in tags else None
-        if kind is None and "shop" in tags and tags["shop"] not in ("mall", "department_store"):
-            kind = POI_KIND
-        if kind is not None:
-            category = 0 if kind == 21 else (1 if kind == 22 else (2 if kind == POI_KIND else 255))
-            self.layers.furniture.append((Point(x, y), kind, category))
+        category = poi_category(tags) if brand is None else None
+        if kind is not None or category is not None:
+            name = str(tags.get("name") or "").strip()
+            stored_kind = POI_KIND if kind is None else kind
+            self.layers.furniture.append((Point(x, y), stored_kind, 255 if kind is not None else category,
+                                          name if category is not None else ""))
+        found = facility(tags)
+        if found:
+            self.layers.facilities.append((Point(x, y), pick(tags, tuple(FACILITY_KINDS) + ("name", "name:en"))))
         found = place_kind(tags)
         if not found:
             return

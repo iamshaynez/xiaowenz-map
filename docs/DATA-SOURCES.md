@@ -13,6 +13,9 @@
 | Terrarium 高程瓦片 | 地形（备用） | https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png | 待核实 | 待验证 | | | 该处有 z12 至 z15 |
 | ESA WorldCover 2021 | 土地覆盖（林地、耕地） | https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_{tile}_Map.tif（`{tile}` 如 `N30E120`） | CC BY 4.0 | 可达，约 330 KB/s | 2026-11-22 | 93.4 MB | **三度一块**（N30E120 = 北纬 30–33、东经 120–123）：杭州和上海用同一块 |
 | Natural Earth 1:110m 陆地 | 首页地球的陆地骨架（点阵） | https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_land.geojson | 公有领域 | 可达，约 1 MB | 2026-11-23 | 642 KB | 烘成 180 行陆地点阵（11,925 点，12.9 KB）进 `app/globe-land.json`，页面自己的文件，不进桶 |
+| Overture Maps Foundation Places | 店铺与生活服务的补充（OSM 之外）：名称、类别、品牌、营业状态 | `s3://overturemaps-us-west-2/release/2026-11-18.0/theme=places/type=place/` | CDLA-Permissive-2.0 | 可达（duckdb + httpfs 直读） | 2026-11-30 | 每城 0.2–1 MB（按框裁出） | `pipeline/pixelcity/pois.py` 自己查；WGS-84（实测到最近道路中位 15 米，无 GCJ 偏移）；杭州 3,778、上海 19,936、成都 3,278、北京 11,961 条 |
+| Foursquare Open Source Places | 店铺补充（可选，更密） | https://huggingface.co/datasets/foursquare/fsq-os-places（Apache-2.0） | Apache-2.0 | 数据集要登录应答条款：`.env` 里放 `HF_TOKEN` 才抓 | 待定 | 全球 parquet 约 12 GB，按框裁出 | 同 `pois.py`；`python -m pixelcity.pois <城市> fetch` 自己试 |
+| 高德/百度 POI | （未用）覆盖最全的商业 POI | 开放平台 API | 服务条款禁止缓存与再分发 | 配额不足：个人认证搜索 5,000 次/月，一座城要几万次查询 | — | — | 记下来是为说清为什么不用：免费配额做不到城市级，付费再说；`pois.py` 的门是开着的，配额够了就能接 |
 | pixel-plays | 上色规则的移植来源 | https://github.com/amirmushichge/pixel-plays | 代码 MIT；音乐不在 MIT 内 | 已克隆到 `reference/pixel-plays` | 2026-11-22 | | 只读参照，不参与构建 |
 
 ## 放在哪、怎么来

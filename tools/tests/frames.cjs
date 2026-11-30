@@ -50,7 +50,7 @@ const SCALES = { '025': 0.25, '006': 0.06, '12': 12 };
       return name;
     };
     const pose = (x, y, scale, pitch = Math.PI / 6, yaw = 0) => page.evaluate(({ x, y, scale, pitch, yaw }) => { Object.assign(window.__city.camera, { x, y, scale, pitch, yaw }); window.__city.touch(); }, { x, y, scale, pitch, yaw });
-    const ids = await page.evaluate(() => window.__city.landmarks.map(l => l.id));
+    const ids = await page.evaluate(() => window.__city.landmarks.filter(l => !l.hidden).map(l => l.id));
     const shot = [];
     let k = 0;
     const name = label => `${String(++k).padStart(2, '0')}-${label}`;

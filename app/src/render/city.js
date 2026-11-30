@@ -123,13 +123,15 @@ export class CityRenderer extends StyleRenderer {
     this.markYellow = place('taxi_yellow');
     this.markTactile = place('tactile_yellow');
     this.trafficColours = TRAFFIC_COLOURS.map(name => place(name));
-    // 街具的色板（life/furniture.js）：路面上的铁灰、蓝板、石栏、三家共享单车与信号灯的灯色
+    // 街具的色板（life/furniture.js）：路面上的铁灰、蓝板、石栏、三家共享单车与信号灯的灯色，
+    // 以及店铺 POI 十类的招牌板色（osm_extract.py 的 POI_CATEGORIES 同序）
     this.propsColours = {
       dark: place('metal_dark'), metal: place('metal_dark'), cabinet: place('concrete_grey'),
       pale: place('concrete_pale'), silver: place('metal_pale'), wood: place('wood_dark'),
       navy: place('brand_navy'), blue: place('brand_blue'), green: place('brand_green'), gold: place('brand_gold'),
       red: place('brand_red'), yellow: place('taxi_yellow'), greenLight: place('signal_green'), lit: place('window_lit'),
       lantern: place('temple_red'), cloth: place('cloth_c'),
+      white: place('panel_white'), teal: place('glass_teal'), awningGreen: place('awning_green'), awningRed: place('awning_red'),
     };
     this.propsColours.green = this.propsColours.greenLight;
     this.treeCell = index.treeCell;
@@ -499,8 +501,11 @@ export class CityRenderer extends StyleRenderer {
     this.drawn.beacons = this.beaconList.length;
   }
 
-  // every part of a landmark that can be in view, with the height of the ground it stands on less what
-  // of it is bedded in (a tower two metres, a bridge nothing: its deck meets the road)
+  // every part of a landmark (and of a facility — the stadiums, wheels and spires of
+  // landmarks/facilities.js, drawn by the same passes) that can be in view, with the height of the
+  // ground it stands on less what of it is bedded in (a tower two metres, a bridge nothing: its deck
+  // meets the road). A part marked `roof` (a church's spire, a mosque's dome) stands on the mapped
+  // building's roofline instead: it is a crown, not a building.
   eachLandmark(program, draw) {
     const { city, W, H, groundAt } = this;
     this.drawn.landmarks = 0;
@@ -516,6 +521,23 @@ export class CityRenderer extends StyleRenderer {
           if (Math.abs(c.v) * city.sinPitch * scale > H / 2 + (part.reach + 10) * scale + part.top * city.cosPitch * scale) continue;
         }
         draw(program, part, groundAt(part.x, part.y) - part.bed);
+        this.drawn.landmarks++;
+      }
+    }
+    for (const facility of this.facilities || []) {
+      for (const part of facility.parts) {
+        if (city.scale < 0.5) continue;                    // a spire is half a pixel from up here; the district tier draws it
+        if (walking) {
+          if (Math.hypot(part.x - city.x, part.y - city.y) > 1200 + part.reach) continue;
+        } else {
+          const c = city.axes(part.x, part.y), scale = city.scale;
+          if (Math.abs(c.u) * scale > W / 2 + (part.reach + 10) * scale) continue;
+          if (Math.abs(c.v) * city.sinPitch * scale > H / 2 + (part.reach + 10) * scale + part.top * city.cosPitch * scale) continue;
+        }
+        // a crown (roof: true) stands on the mapped building's roofline; while the tile's solid grid
+        // is still unknown (roofAt answers 0) it waits a little above the ground rather than sinking
+        const base = part.roof ? Math.max(this.roofAt ? this.roofAt(part.x, part.y) : 0, groundAt(part.x, part.y) + 6) : groundAt(part.x, part.y);
+        draw(program, part, base - part.bed);
         this.drawn.landmarks++;
       }
     }

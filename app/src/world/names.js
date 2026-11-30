@@ -6,8 +6,8 @@
 // as if its name ended in 站, so that the place comes before it; and a query that ends in 站 finds the thing without it.
 import { loadContainer, readNames } from './data.js';
 
-export const LANDMARK = 0, ROAD = 1, RAIL = 2, BUILDING = 3, PLACE = 4, WATER = 5, BRAND = 6;
-export const KINDS = ['地标', '道路', '铁路', '建筑', '地点', '水域', '品牌门店'];
+export const LANDMARK = 0, ROAD = 1, RAIL = 2, BUILDING = 3, PLACE = 4, WATER = 5, BRAND = 6, POI = 7;
+export const KINDS = ['地标', '道路', '铁路', '建筑', '地点', '水域', '品牌门店', '店铺'];
 const STATION = '车站';
 const SHOWN = 12;
 
@@ -50,6 +50,10 @@ function reach(index, k) {
 export function search(index, text, shown = SHOWN) {
   const { rows, keys } = index, query = fold(text.trim());
   if (!query) return [];
+  // a landmark is the better view of anything called that; but the lake comes before a landmark whose other name
+  // merely holds "西湖". The auto-collected ones (99-xx, named by rule, not by hand) claim no such preference:
+  // a perfect match for the thing itself already leads, and "西湖博物馆" must not outrank the lake
+  const curated = k => rows.kinds[k] === LANDMARK && !String(rows.landmark[k] || '').startsWith('99-');
   const found = [];
   for (let k = 0; k < rows.names.length; k++) {
     let score = Infinity;
@@ -57,12 +61,10 @@ export function search(index, text, shown = SHOWN) {
       const quality = how(query, keys[k][a]);
       if (quality >= 0) score = Math.min(score, quality + (a ? 0.5 : 0));     // another name answers half a step less well than the name
     }
-    // a landmark is the better view of anything called that; but the lake comes before a landmark whose other name
-    // merely holds "西湖"
-    if (score < Infinity) found.push({ k, score: score - (rows.kinds[k] === LANDMARK ? (score < 2 ? 1 : 2) : 0) });
+    if (score < Infinity) found.push({ k, score: score - (curated(k) ? (score < 2 ? 1 : 2) : 0) });
   }
   // of equal answers a landmark comes first, then what reaches furthest, then by kind
-  found.sort((a, b) => a.score - b.score || (rows.kinds[a.k] === LANDMARK ? 0 : 1) - (rows.kinds[b.k] === LANDMARK ? 0 : 1) || reach(index, b.k) - reach(index, a.k)
+  found.sort((a, b) => a.score - b.score || (curated(a.k) ? 0 : 1) - (curated(b.k) ? 0 : 1) || reach(index, b.k) - reach(index, a.k)
     || rows.kinds[a.k] - rows.kinds[b.k] || a.k - b.k);
   return found.slice(0, shown).map(({ k, score }) => ({ k, score, name: rows.names[k], kind: rows.kinds[k], label: rows.labels[rows.label[k]], x: rows.x[k], y: rows.y[k], z: rows.z[k],
     size: rows.size[k], box: rows.box[k], line: rows.line[k], landmark: rows.landmark[k], near: rows.near[k] || null }));

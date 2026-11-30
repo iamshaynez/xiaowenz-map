@@ -50,7 +50,7 @@ const outDir = path.resolve(here, process.argv[3] || `out/city-views/${city}`);
       console.log(name);
     };
     await shoot('overview');
-    const ids = await page.evaluate(() => window.__city.landmarks.map(l => l.id));
+    const ids = await page.evaluate(() => window.__city.landmarks.filter(l => !l.hidden).map(l => l.id));
     for (const id of ids) {
       await page.evaluate(id => { window.__city.camera.yaw = 0; window.__city.flyTo(id, 0); }, id);
       await page.waitForFunction(() => !window.__city.flying(), null, { timeout: 30000 });

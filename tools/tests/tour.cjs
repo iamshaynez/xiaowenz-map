@@ -69,7 +69,7 @@ async function main() {
     await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 60000 });
     const index = await page.evaluate(() => ({
       size: [innerWidth, innerHeight], frame: [window.__city.renderer.W, window.__city.renderer.H],
-      landmarks: window.__city.landmarks.map(l => ({ id: l.id, title: l.title, group: l.group, view: l.view, x: l.x, y: l.y })),
+      landmarks: window.__city.landmarks.filter(l => !l.hidden).map(l => ({ id: l.id, title: l.title, group: l.group, view: l.view, x: l.x, y: l.y })),
     }));
     check(index.size[0] === index.frame[0] && index.size[1] === index.frame[1], `the page shows the frame's own pixels: ${index.size} vs ${index.frame}`);
     const shots = [];

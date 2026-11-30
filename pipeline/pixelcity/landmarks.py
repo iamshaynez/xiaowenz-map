@@ -29,6 +29,89 @@ TABLE = "landmarks.json"
 PART_KEYS = ("title", "lon", "lat", "angle", "kit", "clear", "clearSpan", "clearPoly")
 SIDES = ("east",)          # the sides of its feature a landmark may be placed on, besides its middle (see standing)
 
+# The city's other places of note, collected by rule (D100's M10): the stadium, museum, campus, great
+# station, great park or peak that the map names, each with a flight of its own — found by search like a
+# landmark of the list, marked on the map, but hidden from the menu and never flown by the tour. Nothing
+# here is hand-checked; the note says so. (kind_key, kind, 标签, smallest footprint m² (0 = points too), most per city)
+AUTO_RULES = (
+    ("leisure", "stadium", "体育场馆", 10000, 8),
+    ("tourism", "museum", "博物馆", 0, 25),
+    ("tourism", "zoo", "动物园", 0, 4),
+    ("tourism", "theme_park", "游乐园", 0, 4),
+    ("amenity", "university", "大学", 20000, 12),
+    ("amenity", "college", "学院", 20000, 8),
+    ("railway", "station", "火车站", 8000, 8),          # a station with a great hall; metro stops have no such ground
+    ("leisure", "park", "公园", 80000, 10),
+    ("leisure", "garden", "园林", 30000, 8),
+    ("natural", "peak", "山峰", 0, 12),
+    ("historic", "monument", "纪念地", 0, 8),
+    ("historic", "memorial", "纪念地", 0, 8),
+    ("amenity", "marketplace", "市场", 8000, 6),
+    ("amenity", "theatre", "剧院", 0, 6),
+    ("leisure", "sports_centre", "体育中心", 20000, 8),
+    ("amenity", "hospital", "医院", 40000, 10),
+)
+AUTO_GROUP = "自动"
+AUTO_NEAR_CURATED_M = 250.0     # a place this close to one of the list's landmarks is that landmark's ground
+AUTO_SIZE_SCALE = 2600.0        # a flight's pixel scale from the footprint: ~2.2 at 80 m across, ~0.8 at 1 km
+
+
+def auto(c, osm, rows, log=print):
+    """The auto-collected landmarks of the city: named places the map itself vouches for, appended to the
+    list with `hidden` (search finds them as landmarks; the menu and the tour do not show them)."""
+    west, south, east, north = c.bounds()              # the region proper: the search index keeps things inside it and a 1 km edge
+    bounds = (west - 900.0, south - 900.0, east + 900.0, north + 900.0)
+    curated = []
+    for row in rows:
+        px, py = c.project(row["lon"], row["lat"])
+        curated.append((float(px), float(py)))
+    out = []
+    taken = {}
+    for kind_key, kind, label, min_area, most in AUTO_RULES:
+        picks = []
+        for geom, tags in osm.places:
+            if tags.get("kind_key") != kind_key or tags.get("kind") != kind or not tags.get("name"):
+                continue
+            area = 0.0 if geom.geom_type == "Point" else geom.area
+            if area < min_area:
+                continue
+            at = geom if geom.geom_type == "Point" else geom.representative_point()
+            if not (bounds[0] <= at.x <= bounds[2] and bounds[1] <= at.y <= bounds[3]):
+                continue                                   # a great polygon clipping the corner stands mostly outside
+            score = (100.0 if tags.get("wikidata") or tags.get("wikipedia") else 0.0) + min(area, 400000.0) / 4000.0
+            picks.append((score, at.x, at.y, area, str(tags["name"]).strip()))
+        picks.sort(key=lambda pick: (-pick[0], pick[4]))
+        taken_kind = sum(1 for row in out if row["label"] == label)
+        for score, x, y, area, name in picks:
+            if taken_kind >= most:
+                break
+            taken_kind += 1
+            if any((x - px) ** 2 + (y - py) ** 2 < AUTO_NEAR_CURATED_M ** 2 for px, py in curated):
+                continue
+            if name in taken and abs(taken[name] - (x + y)) < 500.0:
+                continue
+            taken[name] = x + y
+            out.append({"name": name, "label": label, "x": float(x), "y": float(y), "area": area})
+    out.sort(key=lambda row: (row["label"], -row["area"], row["name"]))
+    seen = set()
+    added = []
+    for row in out:
+        if row["name"] in seen:
+            continue
+        seen.add(row["name"])
+        scale = 1.6 if not row["area"] else max(0.7, min(2.2, AUTO_SIZE_SCALE / max(80.0, row["area"] ** 0.5)))
+        lon, lat = (float(v) for v in c.unproject(row["x"], row["y"]))
+        added.append({"title": row["name"], "group": AUTO_GROUP, "lon": round(lon, 6), "lat": round(lat, 6),
+                      "x": row["x"], "y": row["y"], "z": 0.0,
+                      "view": {"scale": round(scale, 2)}, "note": f"自动收录的地标：OSM 标签认出的{row['label']}（未手工核对）。",
+                      "id": f"99-{len(added) + 1:02d}", "auto": True, "hidden": True, "label": row["label"],
+                      "source": "OpenStreetMap 标签（自动收录，未手工核对）"})
+    kinds = {}
+    for row in added:
+        kinds[row["label"]] = kinds.get(row["label"], 0) + 1
+    log("auto landmarks: " + str(len(added)) + " (" + ", ".join(f"{label} {n}" for label, n in kinds.items()) + ")")
+    return added
+
 
 def cleared_around(c, path=None):
     """-> ("poly", polygon) or [(x, y, radius)] or [(x, y, radius, half length, angle)]: the ground, in world
@@ -152,6 +235,7 @@ def build(c, log=print):
         counters[row["group"]] = counters.get(row["group"], 0) + 1
         row["id"] = f"{groups.index(row['group']) + 1}-{counters[row['group']]:02d}"
         row["parts"] = [part(entry(c, osm, row["group"], sub)) for sub in said.get("parts", [])]
+    rows += auto(c, osm, rows, log=log)            # the map's own places of note, after the list's own
     out = c.work / "landmarks.json"
     out.write_text(json.dumps({"_comment": f"Written by pixelcity.landmarks from cities/{c.id}/{TABLE}: the landmarks with where the map puts them.",
                                "groups": groups, "landmarks": rows}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
@@ -167,7 +251,7 @@ def build(c, log=print):
 def forApp(c, row):
     """A landmark as the app loads it: on the map's metres, with what places and builds it and nothing else."""
     x, y = c.project(row["lon"], row["lat"])
-    item = {key: row[key] for key in ("id", "title", "group", "note", "view", "angle", "kit", "clear", "clearSpan") if key in row}
+    item = {key: row[key] for key in ("id", "title", "group", "note", "view", "angle", "kit", "clear", "clearSpan", "hidden") if key in row}
     item.update(x=float(x), y=float(y), parts=[forApp(c, {**part, "id": "", "group": row["group"]}) for part in row.get("parts", [])])
     return item
 

@@ -43,6 +43,87 @@ TABLE = {
     "rtmart":     ("大润发", ("大润发", "RT-MART", "rt-mart"), "超市", "brand_orange", "panel_white", "band"),
     "uniqlo":     ("优衣库", ("优衣库", "UNIQLO", "优衣库(UNIQLO)"), "服装店", "brand_red", "panel_white", "band"),
     "miniso":     ("名创优品", ("名创优品", "MINISO"), "杂货店", "brand_red", "panel_white", "disc"),
+    # 快餐与地方连锁
+    "wallace":    ("华莱士", ("华莱士", "Wallace"), "快餐店", "brand_red", "brand_gold", "band"),
+    "dicos":      ("德克士", ("德克士", "Dicos", "DICOS"), "快餐店", "brand_orange", "brand_red", "band"),
+    "laoxiangji": ("老乡鸡", ("老乡鸡", "Laoxiangji"), "快餐店", "brand_gold", "brand_red", "band"),
+    "cunji":      ("乡村基", ("乡村基", "Cunji"), "快餐店", "brand_red", "panel_white", "band"),
+    "xibei":      ("西贝莜面村", ("西贝莜面村", "西贝", "XIBEI"), "餐馆", "brand_red", "panel_white", "band"),
+    "taier":      ("太二酸菜鱼", ("太二酸菜鱼", "太二"), "餐馆", "tile_dark", "brand_gold", "band"),
+    "greentea":   ("绿茶餐厅", ("绿茶餐厅", "Green Tea Restaurant"), "餐馆", "brand_green", "panel_white", "disc"),
+    "waipojia":   ("外婆家", ("外婆家", "外婆人家"), "餐馆", "brand_orange", "panel_white", "disc"),
+    "xinbailu":   ("新白鹿", ("新白鹿", "新白鹿餐厅"), "餐馆", "brand_red", "panel_white", "disc"),
+    "zhiweiguan": ("知味观", ("知味观", "知味观·味庄"), "餐馆", "brand_red", "brand_gold", "band"),
+    "louwailou":  ("楼外楼", ("楼外楼",), "餐馆", "brand_navy", "brand_gold", "band"),
+    "xiaoyang":   ("小杨生煎", ("小杨生煎",), "餐馆", "brand_red", "panel_white", "disc"),
+    "shendacheng": ("沈大成", ("沈大成",), "餐馆", "brand_red", "brand_gold", "band"),
+    "gongdelin":  ("功德林", ("功德林",), "餐馆", "brand_green", "panel_white", "band"),
+    # 茶饮与咖啡
+    "guming":     ("古茗", ("古茗", "GOODME", "Guming"), "茶饮店", "brand_red", "panel_white", "disc"),
+    "auntea":     ("沪上阿姨", ("沪上阿姨", "沪上", "Auntea Jenny"), "茶饮店", "brand_navy", "brand_red", "disc"),
+    "shuyi":      ("书亦烧仙草", ("书亦", "SHUYI", "书亦烧仙草"), "茶饮店", "brand_red", "brand_gold", "band"),
+    "yihetang":   ("益禾堂", ("益禾堂", "YIHETANG"), "茶饮店", "brand_green", "panel_white", "disc"),
+    "manner":     ("Manner", ("Manner", "MANNER COFFEE"), "咖啡馆", "brand_blue", "panel_white", "band"),
+    # 便利与商超
+    "bianlifeng": ("便利蜂", ("便利蜂", "便利蜂便利店"), "便利店", "brand_red", "brand_gold", "band"),
+    "yonghui":    ("永辉超市", ("永辉", "Yonghui", "永辉超市"), "超市", "brand_green", "brand_red", "band"),
+    "vanguard":   ("华润万家", ("华润万家", "万家MART", "CR Vanguard"), "超市", "brand_red", "panel_white", "band"),
+    "lianhua":    ("联华", ("联华", "联华超市", "Lianhua"), "超市", "brand_blue", "brand_red", "band"),
+    "wumart":     ("物美", ("物美", "Wumart"), "超市", "brand_green", "brand_red", "band"),
+    # 药房
+    "laobaixing": ("老百姓大药房", ("老百姓大药房", "老百姓", "LBX Pharmacy"), "药店", "brand_green", "panel_white", "cross"),
+    "daxinlin":   ("大参林", ("大参林", "Daxinlin"), "药店", "brand_blue", "panel_white", "cross"),
+    "yifeng":     ("益丰药房", ("益丰药房", "益丰"), "药店", "brand_blue", "brand_green", "cross"),
+    # 银行
+    "icbc":       ("工商银行", ("工商银行", "中国工商银行", "ICBC"), "银行", "brand_red", "brand_gold", "band"),
+    "ccb":        ("建设银行", ("建设银行", "中国建设银行", "CCB"), "银行", "brand_blue", "panel_white", "band"),
+    "abc":        ("农业银行", ("农业银行", "中国农业银行"), "银行", "brand_green", "brand_gold", "band"),
+    "boc":        ("中国银行", ("中国银行", "Bank of China", "BOC"), "银行", "brand_red", "panel_white", "band"),
+    "bocom":      ("交通银行", ("交通银行", "Bank of Communications"), "银行", "brand_navy", "panel_white", "band"),
+    "psbc":       ("邮储银行", ("邮储银行", "邮政储蓄", "Postal Savings Bank"), "银行", "brand_green", "panel_white", "band"),
+    "cmb":        ("招商银行", ("招商银行", "China Merchants Bank"), "银行", "brand_red", "panel_white", "band"),
+    # 酒店
+    "hanting":    ("汉庭", ("汉庭", "Hanting", "汉庭酒店"), "酒店", "brand_gold", "tile_dark", "band"),
+    "quanji":     ("全季", ("全季", "JI Hotel", "全季酒店"), "酒店", "tile_brown", "panel_white", "band"),
+    "homeinn":    ("如家", ("如家", "Home Inn", "如家酒店"), "酒店", "brand_orange", "panel_white", "band"),
+    "atour":      ("亚朵", ("亚朵", "Atour", "亚朵酒店"), "酒店", "brick_red", "panel_white", "band"),
+    "jinjiang":   ("锦江之星", ("锦江之星", "Jinjiang Inn", "锦江都城"), "酒店", "brand_blue", "brand_gold", "band"),
+    # 通信营业厅
+    "chinamobile": ("中国移动", ("中国移动", "China Mobile"), "通信营业厅", "brand_blue", "panel_white", "disc"),
+    "chinaunicom": ("中国联通", ("中国联通", "China Unicom", "联通"), "通信营业厅", "brand_red", "panel_white", "disc"),
+    "chinatelecom": ("中国电信", ("中国电信", "China Telecom", "电信"), "通信营业厅", "brand_blue", "brand_red", "disc"),
+    # 影院书店
+    "wandafilm":  ("万达影城", ("万达影城", "万达电影", "Wanda Cinema"), "影院", "brand_red", "brand_gold", "band"),
+    "cgv":        ("CGV影城", ("CGV",), "影院", "brand_red", "panel_white", "disc"),
+    "xinhua":     ("新华书店", ("新华书店", "新华文轩", "Xinhua Bookstore"), "书店", "brand_red", "panel_white", "band"),
+    "sisyphe":    ("西西弗书店", ("西西弗", "Sisyphe"), "书店", "brick_red", "brand_gold", "band"),
+    # 数码与快递
+    "huawei":     ("华为", ("华为", "HUAWEI", "Huawei"), "数码", "brand_red", "panel_white", "band"),
+    "xiaomi":     ("小米", ("小米", "Xiaomi", "小米之家"), "数码", "brand_orange", "panel_white", "disc"),
+    "apple":      ("Apple", ("Apple Store", "苹果授权专营", "苹果官方"), "数码", "panel_white", "tile_dark", "disc"),
+    "honor":      ("荣耀", ("荣耀", "HONOR"), "数码", "brand_navy", "panel_white", "disc"),
+    "oppo":       ("OPPO", ("OPPO", "oppo"), "数码", "brand_green", "panel_white", "disc"),
+    "vivo":       ("vivo", ("vivo", "VIVO"), "数码", "brand_blue", "panel_white", "disc"),
+    "sf":         ("顺丰", ("顺丰", "SF Express", "顺丰速运"), "快递", "tile_dark", "brand_red", "band"),
+    "cainiao":    ("菜鸟", ("菜鸟", "Cainiao", "菜鸟驿站"), "快递", "brand_blue", "panel_white", "disc"),
+    "jd":         ("京东", ("京东", "JD", "京东便利店"), "快递", "brand_red", "panel_white", "band"),
+    # 汽车与运动
+    "tesla":      ("特斯拉", ("特斯拉", "Tesla"), "汽车门店", "brand_red", "panel_white", "disc"),
+    "nio":        ("蔚来", ("蔚来", "NIO House", "NIO Space"), "汽车门店", "brand_navy", "brand_gold", "disc"),
+    "xpeng":      ("小鹏", ("小鹏", "XPeng", "Xpeng"), "汽车门店", "brand_green", "panel_white", "disc"),
+    "liauto":     ("理想汽车", ("理想汽车", "Li Auto"), "汽车门店", "brand_gold", "panel_white", "disc"),
+    "byd":        ("比亚迪", ("比亚迪", "BYD"), "汽车门店", "brand_red", "panel_white", "band"),
+    "lining":     ("李宁", ("李宁", "LI-NING", "LI NING"), "运动服饰", "brand_red", "panel_white", "band"),
+    "anta":       ("安踏", ("安踏", "ANTA"), "运动服饰", "brand_red", "panel_white", "band"),
+    "bosideng":   ("波司登", ("波司登", "Bosideng"), "服装店", "brand_navy", "panel_white", "band"),
+    # 熟食与烘焙
+    "zhouheiya":  ("周黑鸭", ("周黑鸭", "ZhouHeiYa"), "熟食店", "brand_orange", "tile_dark", "band"),
+    "juewei":     ("绝味", ("绝味", "JUEWEI", "绝味鸭脖"), "熟食店", "brand_red", "brand_gold", "band"),
+    "babi":       ("巴比馒头", ("巴比", "巴比馒头", "BABI"), "快餐店", "brand_gold", "brand_red", "band"),
+    "holiland":   ("好利来", ("好利来", "Holiland"), "烘焙店", "brand_red", "panel_white", "band"),
+    "luxihe":     ("泸溪河", ("泸溪河", "泸溪河桃酥"), "烘焙店", "brand_navy", "brand_gold", "band"),
+    "baosifu":    ("鲍师傅", ("鲍师傅",), "烘焙店", "brand_blue", "brand_gold", "band"),
+    "parisbaguette": ("巴黎贝甜", ("巴黎贝甜", "Paris Baguette"), "烘焙店", "brand_blue", "brand_green", "band"),
     # 不是连锁，是汀岸芷兰轩 11# 楼顶那块大牌（scene.bake 往 osm.brands 里注入一个点）：借同一套招牌机制
     # 画。按在表末，tile 里已存的品牌序号才不会位移。
     "ultraman":   ("奥特曼", ("奥特曼", "Ultraman"), "景点", "window_dark", "metal_pale", "figure"),
@@ -55,8 +136,9 @@ def mark(brand_id):
 
 # the shop tags a brand may be written on: a brand named on another tag (a school canteen's operator) is
 # not a shop of ours
-SHOP_KEYS = ("shop", "amenity")
+SHOP_KEYS = ("shop", "amenity", "tourism")
 SHOP_VALUES = {"fast_food", "restaurant", "cafe", "ice_cream", "coffee", "tea", "bakery", "convenience",
+               "bank", "atm", "pharmacy", "hotel", "motel", "guest_house", "hostel",
                "supermarket", "department_store", "clothes", "shoes", "variety_store", "wholesale",
                "mobile_phone", "electronics", "furniture", "mall", "deli", "bread", "pastry", "chocolate"}
 

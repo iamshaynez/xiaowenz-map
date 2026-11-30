@@ -38,6 +38,12 @@ def step_osm(city, log):
     layers.save(city.work / "osm.pkl")
 
 
+def step_pois(city, log):
+    # the shops OSM does not know (Overture, Foursquare if a token is set), folded into the extract
+    from . import pois
+    pois.merge(city, log=log)
+
+
 def step_globfp(city, log):
     items = globfp.load(city, log=log)
     with open(city.work / "globfp.pkl", "wb") as f:
@@ -94,6 +100,13 @@ def step_landmarks(city, log):
     landmarks.place(city, grid, info, log=log)
 
 
+def step_facilities(city, log):
+    # the structures the page builds models for, as a sidecar of its own (stadiums, wheels, stacks,
+    # spires); nothing here touches the tiles
+    from . import facilities
+    facilities.build(city, log=log)
+
+
 def step_names(city, log):
     # looked up in the map and placed on the ground: the page searches by it and flies to what it finds
     names.build(city, log=log)
@@ -103,9 +116,9 @@ def step_bake(city, log):
     scene.bake(city, log=log)
 
 
-STEPS = {"sources": step_sources, "osm": step_osm, "globfp": step_globfp, "buildings": step_buildings, "terrain": step_terrain, "landcover": step_landcover,
-         "ground": step_ground, "trees": step_trees, "landmarks": step_landmarks, "names": step_names, "bake": step_bake}
-TO_THE_BAKED_FILES = ("landmarks", "names", "bake")     # the steps that write into data/baked
+STEPS = {"sources": step_sources, "osm": step_osm, "pois": step_pois, "globfp": step_globfp, "buildings": step_buildings, "terrain": step_terrain, "landcover": step_landcover,
+         "ground": step_ground, "trees": step_trees, "landmarks": step_landmarks, "facilities": step_facilities, "names": step_names, "bake": step_bake}
+TO_THE_BAKED_FILES = ("landmarks", "facilities", "names", "bake")     # the steps that write into data/baked
 
 
 def commit():

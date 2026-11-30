@@ -57,7 +57,7 @@ const OFF_CENTRE_PX = 40, SEEN_SHARE = 0.4, PLACE_COVER = 0.4;
     page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
     await page.goto(`http://127.0.0.1:${PORT}/${CITY}`);
     await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 60000 });
-    const ids = await page.evaluate(() => window.__city.landmarks.map(l => l.id));
+    const ids = await page.evaluate(() => window.__city.landmarks.filter(l => !l.hidden).map(l => l.id));
 
     // every shade of every colour the models are built from, as the page makes them
     const kitColours = await page.evaluate(async names => {

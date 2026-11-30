@@ -163,7 +163,7 @@ const index = JSON.parse(fs.readFileSync(path.join(baked, 'index.json'), 'utf8')
     }
     if (t.BRND) {
       assert.ok(lattice, 'a tile with brand shops has a height grid to read their ground from');
-      assert.equal(t.BRND.view.getUint8(t.BRND.offset + 4, true), 4, 'brand section version 4');
+      assert.equal(t.BRND.view.getUint8(t.BRND.offset + 4, true), 5, 'brand section version 5');
       const shops = data.readBrands(t.BRND, (x, y) => Math.fround(surface(x, y)));
       assert.equal(t.BRND.bytes.length, 5 + shops.count * 9);
       const f = new Float32Array(shops.records.buffer, shops.records.byteOffset, shops.count * 4);
@@ -209,7 +209,7 @@ const index = JSON.parse(fs.readFileSync(path.join(baked, 'index.json'), 'utf8')
   let drawn = 0, spans = 0, brandShops = 0;
   for (let k = 0; k < things; k++) {
     assert.ok(rows.names[k].trim() === rows.names[k] && rows.names[k].length, `a name, trimmed: ${JSON.stringify(rows.names[k])}`);
-    assert.ok(Number.isInteger(rows.kinds[k]) && rows.kinds[k] >= 0 && rows.kinds[k] <= 6, 'kind 0..6');
+    assert.ok(Number.isInteger(rows.kinds[k]) && rows.kinds[k] >= 0 && rows.kinds[k] <= 7, 'kind 0..7 (7 = 店铺 POI)');
     if (rows.kinds[k] === BRAND) {
       brandShops++;
       assert.ok(rows.size[k] === 0 && !rows.line[k], 'a brand shop is a point');

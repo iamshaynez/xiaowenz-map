@@ -39,6 +39,7 @@ export function createInterface(app) {
   // ---- the list of landmarks ----------------------------------------------------------------------------
   const groups = [];
   for (const landmark of landmarks) {
+    if (landmark.hidden) continue;                     // auto-collected (99-xx): search flies to them, the menu does not list them
     let group = groups.find(g => g.name === landmark.group);
     if (!group) groups.push(group = { name: landmark.group, items: [] });
     group.items.push(landmark);
@@ -294,6 +295,18 @@ export function createInterface(app) {
   function answer() {
     const words = findBox.value.trim();
     results = words && names ? search(names, words) : [];
+    // a word that names a trade（“咖啡”）answers with a thousand shops: the exactly-equal-scored
+    // answers come by how close they are to where the camera stands, the rest of the list unchanged.
+    // Strictly equal only — a half-point is a real rank here (a landmark whose title merely holds the
+    // words scores 0.5 and must not jump ahead of the thing called exactly that)
+    if (results.length >= 12) {
+      const best = Math.min(...results.map(r => r.score));
+      const tier = results.filter(r => r.score <= best);
+      if (tier.length > 1) {
+        const near = tier.slice().sort((a, b) => Math.hypot(a.x - camera.x, a.y - camera.y) - Math.hypot(b.x - camera.x, b.y - camera.y));
+        results = [...near, ...results.filter(r => r.score > best)];
+      }
+    }
     current = 0;
     answers.replaceChildren();
     if (!words) return;

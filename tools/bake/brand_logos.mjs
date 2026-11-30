@@ -17,19 +17,192 @@ import { readPNG } from '../review/png.cjs';
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const S = 32;
 const BOARDS = {                       // 与 pixelcity/brands.py 的 TABLE.colour 一致
-  mcd: 'brand_red', kfc: 'brand_red', pizza_hut: 'brand_red', burger_king: 'brand_orange', tastien: 'brand_gold',
-  starbucks: 'brand_green', luckin: 'brand_navy', cotti: 'brand_red', heytea: 'panel_white', nayuki: 'panel_white',
-  mixue: 'brand_red', chabaidao: 'brand_orange', chagee: 'glass_teal', haidilao: 'brand_red',
-  familymart: 'brand_blue', seven_eleven: 'brand_orange', lawson: 'brand_blue', hema: 'brand_blue',
-  sam: 'glass_teal', walmart: 'brand_blue', rtmart: 'brand_orange', uniqlo: 'brand_red', miniso: 'brand_red',
+  mcd: 'brand_red',
+  kfc: 'brand_red',
+  pizza_hut: 'brand_red',
+  burger_king: 'brand_orange',
+  tastien: 'brand_gold',
+  starbucks: 'brand_green',
+  luckin: 'brand_navy',
+  cotti: 'brand_red',
+  heytea: 'panel_white',
+  nayuki: 'panel_white',
+  mixue: 'brand_red',
+  chabaidao: 'brand_orange',
+  chagee: 'glass_teal',
+  haidilao: 'brand_red',
+  familymart: 'brand_blue',
+  seven_eleven: 'brand_orange',
+  lawson: 'brand_blue',
+  hema: 'brand_blue',
+  sam: 'glass_teal',
+  walmart: 'brand_blue',
+  rtmart: 'brand_orange',
+  uniqlo: 'brand_red',
+  miniso: 'brand_red',
+  wallace: 'brand_red',
+  dicos: 'brand_orange',
+  laoxiangji: 'brand_gold',
+  cunji: 'brand_red',
+  xibei: 'brand_red',
+  taier: 'tile_dark',
+  greentea: 'brand_green',
+  waipojia: 'brand_orange',
+  xinbailu: 'brand_red',
+  zhiweiguan: 'brand_red',
+  louwailou: 'brand_navy',
+  xiaoyang: 'brand_red',
+  shendacheng: 'brand_red',
+  gongdelin: 'brand_green',
+  guming: 'brand_red',
+  auntea: 'brand_navy',
+  shuyi: 'brand_red',
+  yihetang: 'brand_green',
+  manner: 'brand_blue',
+  bianlifeng: 'brand_red',
+  yonghui: 'brand_green',
+  vanguard: 'brand_red',
+  lianhua: 'brand_blue',
+  wumart: 'brand_green',
+  laobaixing: 'brand_green',
+  daxinlin: 'brand_blue',
+  yifeng: 'brand_blue',
+  icbc: 'brand_red',
+  ccb: 'brand_blue',
+  abc: 'brand_green',
+  boc: 'brand_red',
+  bocom: 'brand_navy',
+  psbc: 'brand_green',
+  cmb: 'brand_red',
+  hanting: 'brand_gold',
+  quanji: 'tile_brown',
+  homeinn: 'brand_orange',
+  atour: 'brick_red',
+  jinjiang: 'brand_blue',
+  chinamobile: 'brand_blue',
+  chinaunicom: 'brand_red',
+  chinatelecom: 'brand_blue',
+  wandafilm: 'brand_red',
+  cgv: 'brand_red',
+  xinhua: 'brand_red',
+  sisyphe: 'brick_red',
+  huawei: 'brand_red',
+  xiaomi: 'brand_orange',
+  apple: 'panel_white',
+  honor: 'brand_navy',
+  oppo: 'brand_green',
+  vivo: 'brand_blue',
+  sf: 'tile_dark',
+  cainiao: 'brand_blue',
+  jd: 'brand_red',
+  tesla: 'brand_red',
+  nio: 'brand_navy',
+  xpeng: 'brand_green',
+  liauto: 'brand_gold',
+  byd: 'brand_red',
+  lining: 'brand_red',
+  anta: 'brand_red',
+  bosideng: 'brand_navy',
+  zhouheiya: 'brand_orange',
+  juewei: 'brand_red',
+  babi: 'brand_gold',
+  holiland: 'brand_red',
+  luxihe: 'brand_navy',
+  baosifu: 'brand_blue',
+  parisbaguette: 'brand_blue',
   ultraman: 'window_dark',
 };
+
+// ---- 品类通用字标：Commons 上找不到参考图的本土连锁（华莱士、古茗、永辉……）借一类一张的通用
+// 图形——汉堡、碗筷、奶茶杯、购物袋、药十字、¥、床、手机、书、衣服、鸡腿、蒸笼——板色与字标色
+// 仍是品牌自己的（表里抄的）。像素尺度下认色认形，不认字。
 const BRANDS = Object.keys(BOARDS);
 // 有些参考图构图不干净：手动给出裁剪框（参考图自己的像素坐标），只取其中干净的主体。
 const CROPS = {
   chabaidao: { x: 60, y: 55, w: 260, h: 420 },       // 最左边那只干净的熊猫
   haidilao: { x: 55, y: 42, w: 165, h: 155 },        // 左上角的红色 Hi 印
 };
+function onBoard(boardName, markName, draw) {
+  const board = palette[boardName], mark = palette[markName];
+  const rgba = new Uint8Array(S * S * 4);
+  for (let i = 0; i < rgba.length; i += 4) { rgba[i] = board[0]; rgba[i + 1] = board[1]; rgba[i + 2] = board[2]; rgba[i + 3] = 255; }
+  const put = (x0, y0, x1, y1, c = mark) => {
+    for (let y = Math.max(0, y0); y <= Math.min(S - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(S - 1, x1); x++) {
+      const o = (y * S + x) * 4;
+      rgba[o] = c[0]; rgba[o + 1] = c[1]; rgba[o + 2] = c[2]; rgba[o + 3] = 255;
+    }
+  };
+  draw(put);
+  return rgba;
+}
+const GLYPHS = {
+  burger: put => { put(5, 9, 26, 13); put(7, 14, 24, 15, palette.panel_white); put(5, 16, 26, 21); },
+  bowl: put => { put(7, 15, 24, 25); put(9, 12, 22, 14, palette.panel_white); for (let i = 0; i < 8; i++) { put(17 + i, 4 + i); put(19 + i, 3 + i); } },
+  teacup: put => { put(20, 3, 22, 10); put(8, 9, 23, 11); put(9, 12, 22, 25); put(11, 14, 12, 22, palette.panel_white); },
+  bag: put => { put(10, 5, 11, 11); put(20, 5, 21, 11); put(7, 10, 24, 26); put(9, 13, 22, 14, palette.panel_white); },
+  cross: put => { put(13, 6, 18, 25); put(6, 13, 25, 18); },
+  yen: put => { for (let i = 0; i < 5; i++) { put(10 + i, 5 + i); put(21 - i, 5 + i); } put(12, 10, 19, 11); put(12, 13, 19, 14); put(15, 10, 16, 24); },
+  bed: put => { put(5, 8, 7, 22); put(7, 14, 26, 21); put(9, 11, 13, 14, palette.panel_white); put(23, 21, 24, 25); put(6, 22, 7, 25); },
+  phone: put => { put(10, 5, 21, 27); put(12, 7, 19, 20, palette.panel_white); put(15, 23, 16, 24); },
+  book: put => { put(4, 8, 15, 24); put(16, 8, 27, 24); put(15, 8, 16, 24, palette.panel_white); put(4, 24, 27, 26); },
+  shirt: put => { put(10, 10, 21, 25); put(4, 10, 9, 16); put(22, 10, 27, 16); put(13, 10, 18, 11, palette.panel_white); },
+  drumstick: put => { put(7, 8, 19, 19); put(19, 17, 23, 20, palette.panel_white); put(23, 15, 25, 17, palette.panel_white); put(23, 20, 25, 22, palette.panel_white); },
+  steamer: put => { put(5, 13, 26, 18); put(5, 19, 26, 24); put(4, 18, 27, 19); put(9, 7, 10, 11, palette.panel_white); put(15, 5, 16, 9, palette.panel_white); put(21, 7, 22, 11, palette.panel_white); },
+  car: put => { put(4, 14, 27, 21); put(8, 10, 23, 15); put(7, 21, 11, 25); put(20, 21, 24, 25); put(11, 16, 14, 19, palette.panel_white); put(17, 16, 20, 19, palette.panel_white); },
+  truck: put => { put(3, 9, 18, 22); put(18, 13, 27, 22); put(6, 22, 10, 26); put(21, 22, 25, 26); put(20, 15, 25, 19, palette.panel_white); },
+  screen: put => { put(3, 6, 28, 22); put(5, 8, 26, 20, palette.panel_white); put(12, 22, 19, 24); put(9, 24, 22, 26); },
+};
+const GENERIC = {
+  wallace: ['burger', 'brand_red', 'brand_gold'],
+  dicos: ['burger', 'brand_orange', 'brand_red'],
+  cunji: ['burger', 'brand_red', 'panel_white'],
+  laoxiangji: ['bowl', 'brand_gold', 'brand_red'],
+  xibei: ['bowl', 'brand_red', 'panel_white'],
+  taier: ['bowl', 'tile_dark', 'brand_gold'],
+  greentea: ['bowl', 'brand_green', 'panel_white'],
+  waipojia: ['bowl', 'brand_orange', 'panel_white'],
+  xinbailu: ['bowl', 'brand_red', 'panel_white'],
+  zhiweiguan: ['bowl', 'brand_red', 'brand_gold'],
+  louwailou: ['bowl', 'brand_navy', 'brand_gold'],
+  xiaoyang: ['bowl', 'brand_red', 'panel_white'],
+  shendacheng: ['bowl', 'brand_red', 'brand_gold'],
+  gongdelin: ['bowl', 'brand_green', 'panel_white'],
+  guming: ['teacup', 'brand_red', 'panel_white'],
+  auntea: ['teacup', 'brand_navy', 'brand_red'],
+  shuyi: ['teacup', 'brand_red', 'brand_gold'],
+  yihetang: ['teacup', 'brand_green', 'panel_white'],
+  cotti: ['teacup', 'brand_red', 'panel_white'],
+  heytea: ['teacup', 'panel_white', 'window_dark'],
+  nayuki: ['teacup', 'panel_white', 'brand_red'],
+  bianlifeng: ['bag', 'brand_red', 'brand_gold'],
+  yonghui: ['bag', 'brand_green', 'brand_red'],
+  vanguard: ['bag', 'brand_red', 'panel_white'],
+  lianhua: ['bag', 'brand_blue', 'brand_red'],
+  wumart: ['bag', 'brand_green', 'brand_red'],
+  laobaixing: ['cross', 'brand_green', 'panel_white'],
+  daxinlin: ['cross', 'brand_blue', 'panel_white'],
+  yifeng: ['cross', 'brand_blue', 'brand_green'],
+  cmb: ['yen', 'brand_red', 'panel_white'],
+  hanting: ['bed', 'brand_gold', 'tile_dark'],
+  quanji: ['bed', 'tile_brown', 'panel_white'],
+  atour: ['bed', 'brick_red', 'panel_white'],
+  jinjiang: ['bed', 'brand_blue', 'brand_gold'],
+  homeinn: ['bed', 'brand_orange', 'panel_white'],
+  chinamobile: ['phone', 'brand_blue', 'panel_white'],
+  chinaunicom: ['phone', 'brand_red', 'panel_white'],
+  chinatelecom: ['phone', 'brand_blue', 'brand_red'],
+  xinhua: ['book', 'brand_red', 'panel_white'],
+  sisyphe: ['book', 'brick_red', 'brand_gold'],
+  bosideng: ['shirt', 'brand_navy', 'panel_white'],
+  zhouheiya: ['drumstick', 'brand_orange', 'tile_dark'],
+  juewei: ['drumstick', 'brand_red', 'brand_gold'],
+  babi: ['steamer', 'brand_gold', 'brand_red'],
+  wandafilm: ['screen', 'brand_red', 'brand_gold'],
+  tesla: ['car', 'brand_red', 'panel_white'],
+  liauto: ['car', 'brand_gold', 'panel_white'],
+  sf: ['truck', 'tile_dark', 'brand_red']
+};
+
 // 没有干净参考的品牌，就地程序化画（塔斯汀的海报图裁不出干净主体；罗森的参考太淡——
 // 它的招牌本来就是蓝底白牛奶瓶，画一只）
 function drawLawson() {
@@ -92,7 +265,31 @@ function drawUltraman() {
   put(10, 24, 21, 25, red);                        // 腰间的红带
   return rgba;
 }
-const SPECIAL = { tastien: () => drawTastien(), lawson: () => drawLawson(), ultraman: () => drawUltraman() };
+
+// 面包：一家烘焙店的一只圆面包，斜搭两道烤痕。Commons 上找不到图的三家烘焙店（鲍师傅、泸溪河、
+// 巴黎贝甜）就画它——品牌色板各有各的，同一种面包不碍事。
+function drawBread() {
+  const rgba = new Uint8Array(S * S * 4);
+  const board = palette.brand_gold, crust = palette.tile_brown, shine = palette.plaster_cream;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const o = (y * S + x) * 4;
+    rgba[o] = board[0]; rgba[o + 1] = board[1]; rgba[o + 2] = board[2]; rgba[o + 3] = 255;
+  }
+  const inBread = (x, y) => {
+    const dx = x - 16, dy = (y - 17) / 0.72;
+    return dx * dx + dy * dy <= 121;                      // 一只扁椭圆
+  };
+  const slash = (x, y) => ((x + y) % 9) < 2;              // 两道斜的烤痕
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    if (!inBread(x, y)) continue;
+    const c = y < 12 ? shine : (slash(x, y) ? crust : board);
+    const o = (y * S + x) * 4;
+    rgba[o] = c[0]; rgba[o + 1] = c[1]; rgba[o + 2] = c[2]; rgba[o + 3] = 255;
+  }
+  return rgba;
+}
+const SPECIAL = { tastien: () => drawTastien(), lawson: () => drawLawson(), ultraman: () => drawUltraman(),
+  baosifu: () => drawBread(), luxihe: () => drawBread(), parisbaguette: () => drawBread(), holiland: () => drawBread() };
 
 const palette = JSON.parse(fs.readFileSync(path.join(ROOT, 'app/palette.json'), 'utf8')).colours;
 
@@ -181,7 +378,12 @@ function quantize(rgba, most = 10) {
 
 function buildLogo(brand) {
   if (SPECIAL[brand]) return { brand, board: BOARDS[brand], rgba: Buffer.from(SPECIAL[brand]()).toString('base64') };
+  const generic = GENERIC[brand];
   const ref = path.join(ROOT, 'tools/bake/logo-refs', `${brand}.png`);
+  if (generic && !fs.existsSync(ref)) {
+    const [glyph, boardName, markName] = generic;
+    return { brand, board: boardName, rgba: Buffer.from(onBoard(boardName, markName, GLYPHS[glyph])).toString('base64') };
+  }
   const img = readPNG(ref);
   const board = palette[BOARDS[brand]];
   const crop = CROPS[brand];

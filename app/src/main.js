@@ -6,6 +6,7 @@ import { DISTRICT_SCALE, LIFE_SCALE, World } from './world/store.js';
 import { CHANNELS, cityAsked, openCity, openCities } from './world/source.js';
 import { DATA_ORIGIN } from './config.js';
 import { buildLandmarks } from './landmarks/index.js';
+import { buildFacilities } from './landmarks/facilities.js';
 import { BRAND_LOGOS } from './landmarks/brandmarks.js';
 import { Walk } from './walk/walk.js';
 import { createInterface } from './ui.js';
@@ -60,10 +61,12 @@ async function boot() {
   for (const name of Object.keys(colours)) if (!names.includes(name)) names.push(name);
   renderer.palette.seat(names.map(name => colours[name]));
   // the brands' pixel logos are drawn from the references by tools/bake/brand_logos.mjs; the bake's
-  // list of brands and the atlas's must agree, brand for brand, or a shop would wear another's sign
+  // list of brands and the atlas's must agree, brand for brand, or a shop would wear another's sign.
+  // A mismatch against OLD data is ordinary during a publish (the BRND version gate in data.js makes
+  // the old tiles' signs stand down), so it is a warning, not a stop
   const bakedBrands = index.brandMarks || [];
   if (bakedBrands.length && bakedBrands.some((brand, k) => BRAND_LOGOS[k]?.brand !== brand)) {
-    throw new Error('烘焙的品牌表和页面的招牌画对不上，请更新页面（brandMarks 与 brandmarks.js）');
+    console.warn('烘焙的品牌表和页面的招牌画对不上（旧数据还未发布？）——品牌招牌先不画');
   }
   renderer.updatePalette();
   const place = name => {
@@ -178,6 +181,13 @@ async function boot() {
   const landmarks = buildLandmarks(gl, list, place);
   renderer.landmarks = landmarks;
   renderer.groundAt = (x, y) => world.groundAt(x, y);
+  renderer.roofAt = (x, y) => world.roofAt(x, y);
+  // the facilities (stadiums, wheels, stacks, spires — facilities.json): drawn with the landmarks'
+  // own passes. Old data has none, and the page works all the same
+  if (city.has('facilities.json')) {
+    const facilityList = await fetch(city.url('facilities.json')).then(r => r.json()).catch(() => ({ items: [] }));
+    renderer.facilities = buildFacilities(gl, facilityList.items || [], place);
+  }
 
   // start above the middle of the region with all of it in view
   const camera = renderer.city;
