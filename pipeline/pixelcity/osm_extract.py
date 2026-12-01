@@ -54,7 +54,7 @@ PLACE_VALUES = {
     "tourism": {"attraction", "viewpoint", "museum", "artwork", "zoo", "theme_park", "aquarium"},
     "historic": None,
     "natural": {"peak", "hill", "saddle", "cape", "volcano", "spring", "cave_entrance"},
-    "man_made": {"tower", "lighthouse", "water_tower", "communications_tower", "chimney", "mast", "windmill", "bridge", "observatory", "cross", "works", "pier", "wharf"},
+    "man_made": {"tower", "lighthouse", "water_tower", "communications_tower", "chimney", "mast", "windmill", "bridge", "observatory", "cross", "works", "pier", "wharf", "flagpole"},
     "leisure": {"park", "garden", "stadium", "marina", "nature_reserve", "sports_centre", "track", "slipway", "golf_course", "resort"},
     "amenity": {"theatre", "arts_centre", "library", "marketplace", "fountain", "townhall", "courthouse", "hospital", "university", "college", "school",
                 "kindergarten", "place_of_worship", "bus_station", "ferry_terminal", "events_venue", "exhibition_centre", "conference_centre", "prison",

@@ -16,32 +16,35 @@
     "tourism",
     "attraction"
    ],
+   "gen": "palace",
    "kit": {
-    "model": "forbiddenCity",
-    "length": 961,
-    "width": 753,
-    "angle": 1.602
+    "model": "forbiddenCity"
    },
-   "clear": 620,
    "view": {
     "scale": 0.55
    },
-   "note": "九百六十一米的城墙围出九重宫阙：午门五凤楼、三大殿的汉白玉三台、乾清宫与御花园，四角各踞一座九梁十八柱的角楼。",
+   "note": "九百六十一米的城墙围出九重宫阙：午门五凤楼、三大殿的汉白玉三台、乾清宫与御花园，四角各踞一座九梁十八柱的角楼；墙内六百多座殿座，全部按地图上的真实轮廓落位。",
    "parts": [
     {
      "title": "天安门",
      "layer": "buildings",
      "name": "天安门",
      "kit": {
-      "model": "gateTower",
-      "width": 66,
-      "depth": 22,
-      "wallH": 13
+      "model": "gateTower"
      },
-     "clear": 30,
+     "genAxis": true,
      "view": {
       "scale": 1.6
      }
+    },
+    {
+     "title": "端门",
+     "layer": "buildings",
+     "name": "端门",
+     "kit": {
+      "model": "gateTower"
+     },
+     "genAxis": true
     }
    ]
   },
@@ -54,11 +57,20 @@
     "tourism",
     "attraction"
    ],
+   "gen": "square",
    "view": {
     "scale": 0.5
    },
-   "note": "世界最大的城市广场之一，人民大会堂与国家大剧院分列西侧。",
+   "note": "世界最大的城市广场之一：人民英雄纪念碑、毛主席纪念堂居中，人民大会堂与国家博物馆东西相望，南端是正阳门城楼与箭楼。",
    "parts": [
+    {
+     "title": "人民英雄纪念碑",
+     "layer": "buildings",
+     "name": "人民英雄纪念碑",
+     "view": {
+      "scale": 1.6
+     }
+    },
     {
      "title": "毛主席纪念堂",
      "layer": "buildings",
@@ -73,6 +85,42 @@
      "name": "人民大会堂",
      "view": {
       "scale": 0.7
+     }
+    },
+    {
+     "title": "中国国家博物馆",
+     "layer": "buildings",
+     "name": "中国国家博物馆",
+     "view": {
+      "scale": 0.7
+     }
+    },
+    {
+     "title": "正阳门",
+     "layer": "buildings",
+     "name": "正阳门",
+     "tag": [
+      "historic",
+      "city_gate"
+     ],
+     "view": {
+      "scale": 1.4
+     }
+    },
+    {
+     "title": "正阳门箭楼",
+     "layer": "buildings",
+     "name": "正阳门箭楼",
+     "view": {
+      "scale": 1.6
+     }
+    },
+    {
+     "title": "天安门广场旗杆",
+     "layer": "places",
+     "name": "天安门广场旗杆",
+     "view": {
+      "scale": 2.0
      }
     }
    ]

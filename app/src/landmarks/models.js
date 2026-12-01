@@ -519,115 +519,217 @@ export function waveHall(c, { length = 500, depth = 110, sill = 40, crest = 100,
   return k;
 }
 
-// 故宫: the compound of walls, gates and halls — nine hundred metres of red walls crowned in gold tiles,
-// seas of white marble terraces, and roofs of gold. The walls' 961 m by 753 m and the halls' measures are
-// the record's own (太和殿 is 64 m across, 37 m deep and 27 m tall on its own, standing on a three-tier
-// terrace 8.13 m high); the pavilions' detail follows the photographs. `angle` turns the whole compound:
-// the walls stand by the Ming surveyors, a degree or two off the map's north.
-export function forbiddenCity(c, { length = 961, width = 753, angle = 0 }) {
+// 故宫, rebuilt from the map: the bake measures the walls' rectangle off the mapped compound (the Ming
+// surveyors stood it a degree and a half off the map's north, and the plan carries that bearing), reads
+// the footprint of every hall inside, and hands the model its plan — the walls with their four gates, the
+// great halls on their real spots, the paved courts between them, and the hundreds of lesser halls exactly
+// where the map has them. The great halls' heights are the record's own (太和殿 26.92 m on a three-tier
+// terrace 8.13 m high, 午门 37.95 m in all, the corner towers 27.5 m); a lesser hall takes its height from
+// the map where the map has one, and from its own size by the manner of the courts where it does not.
+// The plan's local frame runs x northward along the walls and y across; the whole model is turned to the
+// walls' own bearing at the end.
+export function forbiddenCity(c, { plan = {} }) {
   const k = new Kit();
   const red = k.part(c.red, c.red, 8), gold = k.part(c.gold, c.gold), white = k.part(c.stone, c.stone, 4),
-        wood = k.part(c.wood, c.wood), cream = k.part(c.cream, c.cream, 8), slate = k.part(c.slate, c.slate);
-  const HX = length / 2, HY = width / 2, wallH = 9, wallT = 4, tileT = 1.6;
+        paving = k.part(c.path, c.path), dark = k.part(c.dark, c.dark);
+  const { walls = {}, gates = [], majors = {}, halls = [], courts = [], pavilions = [] } = plan;
+  const N = walls.north ?? 480, S = walls.south ?? -480, W = walls.west ?? 370, E = walls.east ?? -370;
+  const T = walls.thickness || 9, wallH = 9.6;
 
-  // a hall of red walls with a gold hipped roof; doubleEave adds the lower, wider eave at mid height
-  const hall = (x, y, z, w, d, wallH2, rise, doubleEave = false) => {
-    k.box(red, x, y, z, doubleEave ? w * 0.9 : w, doubleEave ? d * 0.9 : d, wallH2);
-    if (doubleEave) {
-      k.hipRoof(gold, x, y, z + wallH2, w, d * 0.94, rise * 0.55, true, Math.PI / 2);
-      k.box(red, x, y, z + wallH2 + rise * 0.55, w * 0.72, d * 0.7, rise * 0.45);
-      k.hipRoof(gold, x, y, z + wallH2 + rise, w * 0.8, d * 0.75, rise * 0.9, true, Math.PI / 2);
+  // a gold hipped roof over a hall: the ridge runs across (along y), the eaves fly out past the walls and
+  // their outer edge hangs a little below the wall top, the way an eave sweeps
+  const roof = (x, y, z, uSpan, vSpan, rise) =>
+    k.hipRoof(gold, x, y, z, vSpan, uSpan, rise, true, Math.PI / 2);
+  // a hall of red walls under gold: `double` adds the lower, wider eave of the great halls
+  const pavilion = (x, y, z, uSpan, vSpan, wallH2, double = false) => {
+    k.box(red, x, y, z, uSpan, vSpan, wallH2);
+    if (double) {
+      const lower = wallH2 * 0.52;
+      roof(x, y, z + wallH2 - 0.7, uSpan * 1.24, vSpan * 1.16, lower + 0.7);
+      const upU = uSpan * 0.56, upV = vSpan * 0.6, upH = wallH2 * 0.44;
+      k.box(red, x, y, z + wallH2 - 0.7 + lower * 0.72, upU, upV, upH);
+      roof(x, y, z + wallH2 - 0.7 + lower * 0.72 + upH - 0.8, upU * 1.42, upV * 1.5, wallH2 * 1.02 + 0.8);
     } else {
-      k.hipRoof(gold, x, y, z + wallH2, w, d * 0.94, rise, true, Math.PI / 2);
+      roof(x, y, z + wallH2 - 0.7, uSpan * 1.18, vSpan * 1.2, wallH2 * 0.78 + 0.7);
     }
   };
-  // a corner tower: three stacked eaves over a stone base, the tower the walls turn to
+  // a run of wall along the side it is named by, on the line the walls stand on
+  const wallRun = (from, to, line, along) => {
+    const a = Math.min(from, to), b = Math.max(from, to);
+    if (b - a < 2) return;
+    if (along === 'v') k.box(red, line, (a + b) / 2, 0.3, T, b - a, wallH);            // a wall of the north or south
+    else k.box(red, (a + b) / 2, line, 0.3, b - a, T, wallH);                          // one of the east or west
+  };
+  const capRun = (from, to, line, along) => {
+    const a = Math.min(from, to), b = Math.max(from, to);
+    if (b - a < 2) return;
+    if (along === 'v') k.box(gold, line, (a + b) / 2, 0.3 + wallH, T + 1.0, b - a, 0.9);
+    else k.box(gold, (a + b) / 2, line, 0.3 + wallH, b - a, T + 1.0, 0.9);
+  };
+  // the bounds of one of the great structures, as the plan measured it: -> [centre u, centre v, u span, v span]
+  const at = name => {
+    const b = majors[name];
+    return b ? [(b[0] + b[1]) / 2, (b[2] + b[3]) / 2, b[1] - b[0], b[3] - b[2]] : null;
+  };
+  // a corner tower: four tiers of walls under eaves that fly out, 27.5 m to the finial — the tower the
+  // walls turn to
   const cornerTower = (x, y) => {
-    k.box(white, x, y, 0, 12, 12, 3.5);
-    let z = 3.5, r = 7.5;
-    for (let i = 0; i < 3; i++) {
-      k.prism(red, x, y, z, z + 4.2, r * 0.62, 4);
-      k.ring(gold, x, y, r * 0.66, z + 4.2, r, z + 4.2 - 1.4, 4);
-      z += 4.2;
-      r *= 0.78;
+    k.box(white, x, y, 0.3, 16, 16, 3.3);
+    k.box(red, x, y, 3.6, 14, 14, 6.4);
+    roof(x, y, 9.2, 19.6, 19.6, 3.6);
+    k.box(red, x, y, 11.4, 10, 10, 4.2);
+    roof(x, y, 14.8, 14.4, 14.4, 3.0);
+    k.box(red, x, y, 16.6, 7.4, 7.4, 3.2);
+    roof(x, y, 19.0, 10.8, 10.8, 2.6);
+    k.box(red, x, y, 20.4, 5, 5, 2.6);
+    roof(x, y, 22.2, 7.8, 7.8, 2.4);
+    k.prism(gold, x, y, 24.2, 25.8, 0.55, 6);
+    k.cap(gold, x, y, 25.8, 0.55, 6);
+  };
+  // 午门, the south gate: a platform straddling the wall, two wings reaching in, five towers on top —
+  // the platform 41.4 m deep and 128 m across, 37.95 m to the roof of the centre tower
+  const wumen = g => {
+    const x = g.u, y = g.v, across = g.across || 128;
+    k.box(white, x, y, 0.3, 43, across + 2, 1.7);                                      // the marble footing
+    k.box(red, x, y, 2.0, 40, across, 10.4);                                           // the platform
+    for (const [w2, off] of [[12, 0], [9, -40], [9, 40], [9, -62], [9, 62]])            // the five arches, proud of the face
+      k.box(dark, x - 20.4, y + off, 2.2, 0.6, w2, 7.4);
+    for (const side of [-1, 1]) k.box(red, x + 20 + 44, y + side * (across / 2 + 12), 0.3, 88, 24, 8.2);   // the wings
+    pavilion(x + 4, y, 12.4, 18, 46, 9, true);                                         // the centre tower, wide across
+    for (const side of [-1, 1]) for (const wu of [x + 26, x + 96])                     // the four towers of the wings
+      pavilion(wu, y + side * (across / 2 + 14), 8.5, 19, 15, 6.5);
+  };
+  // 神武门, 东华门, 西华门: a lower platform on the wall with a tower of its own
+  const gate = g => {
+    const across = g.across || 42, deep = 30;
+    const ns = Math.abs(g.v - (W + E) / 2) < Math.abs(g.u - (N + S) / 2);              // on a north or south wall?
+    const out = ns ? Math.sign(g.u || 1) : Math.sign(g.v || 1);                        // which way the face looks out
+    const ux = ns ? [deep, across] : [across, deep];
+    k.box(white, g.u, g.v, 0.3, ux[0] + 2, ux[1] + 2, 1.4);
+    k.box(red, g.u, g.v, 1.7, ux[0], ux[1], 8.6);
+    for (const off of [-10, 0, 10]) {                                                  // the three arches
+      if (ns) k.box(dark, g.u + out * (ux[0] / 2 + 0.3), g.v + off, 2.0, 0.6, 9, 6.6);
+      else k.box(dark, g.u + off, g.v + out * (ux[1] / 2 + 0.3), 2.0, 9, 0.6, 6.6);
     }
-    k.prism(gold, x, y, z, z + 5, 0.6, 6);
+    const tu = ns ? [ux[0] * 0.62, ux[1] * 0.6] : [ux[1] * 0.6, ux[0] * 0.62];
+    if (g.double) pavilion(g.u, g.v, 10.3, tu[0], tu[1], 8.5, true);
+    else pavilion(g.u, g.v, 10.3, tu[0], tu[1], 8);
+  };
+  // a bridge of the 内金水桥: a slab of marble over the water with a low parapet each side
+  const bridge = (x, y, uSpan, vSpan) => {
+    k.box(white, x, y, 1.1, uSpan, vSpan, 0.6);
+    for (const side of [-1, 1]) k.box(white, x, y + side * (vSpan / 2 - 0.5), 1.7, uSpan, 0.6, 0.9);
   };
 
-  // the four walls, red with a strip of gold tiles on top, and a tower at each corner
-  k.box(red, 0, -HY, 0, HX * 2 + wallT, wallT, wallH);
-  k.box(red, 0, HY, 0, HX * 2 + wallT, wallT, wallH);
-  k.box(red, -HX, 0, 0, wallT, HY * 2 + wallT, wallH);
-  k.box(red, HX, 0, 0, wallT, HY * 2 + wallT, wallH);
-  for (const y of [-HY, HY]) k.box(gold, 0, y, wallH, HX * 2 + wallT, wallT + 0.6, tileT);
-  for (const x of [-HX, HX]) k.box(gold, x, 0, wallH, wallT + 0.6, HY * 2 + wallT, tileT);
-  for (const [x, y] of [[-HX, -HY], [HX, -HY], [-HX, HY], [HX, HY]]) cornerTower(x, y);
+  // the paved courts between the buildings, the plan's own slabs
+  for (const [u, v, w, d] of courts) k.box(paving, u, v, 0.3, w, d, 0.5);
 
-  // 午门, the south gate: a great platform with two wings reaching north, five pavilions on top
-  const gateY = -HY + wallT / 2, gateH = 24;
-  k.box(red, -HX + gateH * 0.6, gateY, 0, gateH * 1.4, width * 0.17, gateH);            // the platform, straddling the wall
-  k.box(red, -HX + gateH * 0.6 + 26, gateY - width * 0.062, 0, gateH * 0.7, width * 0.1, gateH * 0.42);   // the west wing
-  k.box(red, -HX + gateH * 0.6 + 26, gateY + width * 0.062, 0, gateH * 0.7, width * 0.1, gateH * 0.42);   // the east wing
-  k.prism(red, -HX + gateH * 0.6, gateY, gateH, gateH + 9, 14, 4);
-  k.ring(gold, -HX + gateH * 0.6, gateY, 9.5, gateH + 9, 17.5, gateH + 6.5, 4);
-  k.prism(gold, -HX + gateH * 0.6, gateY, gateH + 9, gateH + 12, 0.5, 6);
-  for (const side of [-1, 1]) {                                                          // the four pavilions of the wings
-    const x = -HX + gateH * 0.6 + 26, y = gateY + side * width * 0.088;
-    k.prism(red, x, y, gateH * 0.42, gateH * 0.42 + 6, 5.5, 4);
-    k.ring(gold, x, y, 4.4, gateH * 0.42 + 6, 7.6, gateH * 0.42 + 4.4, 4);
+  // the four walls, red with a strip of gold tiles on top, broken where the gates stand
+  const gaps = {};                                              // gaps in each wall's run, sorted as they stand
+  for (const g of gates) {
+    const ns = Math.abs(g.v - (W + E) / 2) < Math.abs(g.u - (N + S) / 2);
+    const line = ns ? g.u : g.v;
+    const mid = ns ? g.v : g.u;
+    const key = ns ? (line > 0 ? 'N' : 'S') : (line > 0 ? 'W' : 'E');
+    (gaps[key] = gaps[key] || []).push([mid - g.across / 2, mid + g.across / 2]);
+  }
+  const runWall = (key, from, to, line, along) => {
+    let a = from;
+    for (const [g0, g1] of (gaps[key] || []).sort((p, q) => p[0] - q[0])) {
+      wallRun(a, g0, line, along);
+      a = Math.max(a, g1);
+    }
+    wallRun(a, to, line, along);
+    capRun(from, to, line, along);                              // the cap runs over the gates' own heads too
+  };
+  runWall('S', E, W, S, 'v');                                   // y across, from the east end to the west
+  runWall('N', E, W, N, 'v');
+  runWall('E', S, N, E, 'u');                                   // x along, from the south end to the north
+  runWall('W', S, N, W, 'u');
+  for (const [x, y] of [[N, W], [N, E], [S, W], [S, E]]) cornerTower(x, y);
+
+  // the gates
+  for (const g of gates) (g.kind === 'wumen' ? wumen : gate)(g);
+
+  // the axis of the outer court, from the map: 太和门, then the three great halls on their marble
+  const tm = at('太和门');
+  if (tm) {
+    k.box(white, tm[0], tm[1], 0.3, tm[2] + 10, tm[3] + 12, 1.9);
+    pavilion(tm[0], tm[1], 2.2, tm[2] * 0.86, tm[3] * 0.72, 9, true);
+  }
+  const tj = at('太和殿'), zh = at('中和殿'), bh = at('保和殿');
+  if (tj && bh) {
+    const u0 = Math.min(tj[0] - tj[2] / 2, bh[0] - bh[2] / 2, zh ? zh[0] - zh[2] / 2 : 1e9) - 4;
+    const u1 = Math.max(tj[0] + tj[2] / 2 + 22, bh[0] + bh[2] / 2 + 4);              // the 月台 reaches south past the hall
+    const vHalf = Math.max(Math.abs(tj[1]) + tj[3] / 2, Math.abs(bh[1]) + bh[3] / 2) + 14;
+    const uc = (u0 + u1) / 2, du = u1 - u0;
+    k.box(white, uc, 0, 0.3, du, vHalf * 2, 2.71);
+    k.box(white, uc, 0, 3.01, du - 8, vHalf * 2 - 8, 2.71);
+    k.box(white, uc, 0, 5.72, du - 16, vHalf * 2 - 16, 2.71);
+    const zT = 8.43;
+    if (tj) pavilion(tj[0], tj[1], zT, tj[2] * 0.92, tj[3] * 0.92, 9.5, true);        // 太和殿: 26.92 m of hall
+    if (zh) {                                                                          // 中和殿: square, under a pyramid
+      k.box(red, zh[0], zh[1], zT, zh[2] * 0.92, zh[3] * 0.92, 7.5);
+      roof(zh[0], zh[1], zT + 6.8, zh[2] * 1.3, zh[3] * 1.3, 6.4);
+      k.prism(gold, zh[0], zh[1], zT + 13.2, zT + 15.2, 0.45, 6);
+    }
+    if (bh) pavilion(bh[0], bh[1], zT, bh[2] * 0.92, bh[3] * 0.92, 8, true);           // 保和殿
+  }
+  const qq = at('乾清门');
+  if (qq) {
+    k.box(white, qq[0], qq[1], 0.3, qq[2] + 8, qq[3] + 8, 1.4);
+    pavilion(qq[0], qq[1], 1.7, qq[2] * 0.8, qq[3] * 0.62, 8);
   }
 
-  // 神武门, the north gate; 东华门 and 西华门, the side gates — lower platforms with a pavilion each
-  k.box(red, HX - gateH * 0.6, gateY, 0, gateH * 1.1, width * 0.14, gateH * 0.8);
-  k.prism(red, HX - gateH * 0.6, gateY, gateH * 0.8, gateH * 0.8 + 7, 10, 4);
-  k.ring(gold, HX - gateH * 0.6, gateY, 7, gateH * 0.8 + 7, 13, gateH * 0.8 + 4.8, 4);
-  for (const side of [-1, 1]) {
-    const x = side * (HX - wallT / 2);
-    k.box(red, x, 0, 0, gateH * 0.8, width * 0.1, gateH * 0.5);
-    k.prism(red, x, 0, gateH * 0.5, gateH * 0.5 + 5.5, 7, 4);
-    k.ring(gold, x, 0, 5, gateH * 0.5 + 5.5, 9.5, gateH * 0.5 + 3.6, 4);
+  // the inner court: 乾清宫, 交泰殿 and 坤宁宫 in a row, each on its own marble
+  const qqg = at('乾清宫');
+  if (qqg) {
+    k.box(white, qqg[0], qqg[1], 0.3, qqg[2] + 10, qqg[3] + 12, 2.6);
+    pavilion(qqg[0], qqg[1], 2.9, qqg[2] * 0.88, qqg[3] * 0.8, 8.5, true);
+  }
+  const jt = at('交泰殿');
+  if (jt) {
+    k.box(white, jt[0], jt[1], 0.3, jt[2] + 8, jt[3] + 8, 2.2);
+    k.box(red, jt[0], jt[1], 2.5, jt[2] * 0.9, jt[3] * 0.9, 7.5);
+    roof(jt[0], jt[1], 10.0, jt[2] * 1.35, jt[3] * 1.35, 5.6);
+    k.prism(gold, jt[0], jt[1], 15.6, 17.4, 0.4, 6);
+  }
+  const kn = at('坤宁宫');
+  if (kn) {
+    k.box(white, kn[0], kn[1], 0.3, kn[2] + 8, kn[3] + 10, 2.2);
+    pavilion(kn[0], kn[1], 2.5, kn[2] * 0.9, kn[3] * 0.8, 7.5);
+  }
+  const qad = at('钦安殿');
+  if (qad) {
+    k.box(white, qad[0], qad[1], 0.3, qad[2] + 6, qad[3] + 6, 1.6);
+    pavilion(qad[0], qad[1], 1.9, qad[2] * 0.86, qad[3] * 0.78, 7);
+  }
+  // the round pavilions of the 御花园
+  for (const p of pavilions) {
+    k.prism(red, p.u, p.v, 0.5, 3.4, p.r * 0.6, 12);
+    k.ring(gold, p.u, p.v, 0.3, 3.4 + p.r * 0.55, p.r * 1.3, 2.4, 12);
+    k.prism(gold, p.u, p.v, 3.4 + p.r * 0.55, 3.4 + p.r * 0.55 + 1.2, 0.35, 6);
+  }
+  // the 内金水桥, five bridges over the bend of the 金水河
+  const nj = at('内金水桥');
+  if (nj) {
+    const [x, , du, dv] = nj;
+    for (let i = 0; i < 5; i++) bridge(x, (i - 2) * dv / 5 * 0.92, 7, dv / 5 * 0.7);
   }
 
-  // 太和门, the gate of the outer court, in front of the terraces
-  hall(-HX + gateH * 2.6, 0, 0, 58, 18, 17, 6);
-
-  // the three great halls on their mountains of white marble: three tiers, each a step narrower
-  const terraceX = -HX + gateH * 2.6 + 160;
-  k.box(white, terraceX, 0, 0, 230, 130, 2.7);
-  k.box(white, terraceX, 0, 2.7, 208, 112, 2.7);
-  k.box(white, terraceX, 0, 5.4, 186, 94, 2.7);
-  const zTerrace = 8.1;
-  hall(terraceX - 62, 0, zTerrace, 64, 37, 20, 9, true);          // 太和殿, the greatest hall
-  k.prism(gold, terraceX - 62, 0, zTerrace + 20 + 14.4, zTerrace + 20 + 17.4, 0.5, 6);
-  k.box(red, terraceX + 8, 0, zTerrace, 26, 26, 17);               // 中和殿, square, with a pyramidal cap
-  k.ring(gold, terraceX + 8, 0, 0, zTerrace + 17 + 8, 16.5, zTerrace + 17, 4);
-  k.prism(gold, terraceX + 8, 0, zTerrace + 17 + 8, zTerrace + 17 + 11, 0.5, 6);
-  hall(terraceX + 68, 0, zTerrace, 52, 30, 17, 8, true);           // 保和殿
-
-  // 乾清门, the gate into the inner court, low and wide
-  hall(terraceX + 145, 0, 0, 42, 13, 12, 5);
-
-  // the inner court: 乾清宫, 交泰殿 and 坤宁宫 in a row on one terrace
-  k.box(white, terraceX + 235, 0, 0, 185, 80, 2.7);
-  const zIn = 2.7;
-  hall(terraceX + 190, 0, zIn, 48, 26, 17, 8, true);               // 乾清宫
-  k.box(red, terraceX + 250, 0, zIn, 20, 20, 15);                   // 交泰殿
-  k.ring(gold, terraceX + 250, 0, 0, zIn + 15 + 7, 13.5, zIn + 15, 4);
-  k.prism(gold, terraceX + 250, 0, zIn + 15 + 7, zIn + 15 + 10, 0.4, 6);
-  hall(terraceX + 305, 0, zIn, 36, 22, 14, 7);                      // 坤宁宫
-
-  // the six courts of the east and west, two rows of three courtyard blocks each
-  for (const side of [-1, 1]) {
-    for (let row = 0; row < 2; row++) {
-      for (let col = 0; col < 3; col++) {
-        const x = terraceX + 120 + col * 72, y = side * (95 + row * 105);
-        k.box(cream, x, y, 0, 44, 36, 7.5);
-        k.hipRoof(slate, x, y, 7.5, 44, 36, 4, true);
-      }
+  // the lesser halls, every one where the map has it
+  for (const [u, v, w, d, h, kind] of halls) {
+    if (kind === 'gallery') {                                  // a court wall with its cap of tiles
+      k.box(red, u, v, 0.3, w, d, 4.4);
+      k.box(gold, u, v, 4.7, w * 1.2, d * 1.25, 0.7);
+    } else {
+      k.box(red, u, v, 0.5, w, d, h * 0.68);
+      roof(u, v, 0.5 + h * 0.68 - 0.5, w * 1.14, d * 1.16, h * 0.36 + 0.5);
     }
   }
 
   // the whole compound stands by the Ming surveyors: turn it to the walls' own bearing
+  const angle = plan.angle || 0;
   if (angle) {
     const cA = Math.cos(angle), sA = Math.sin(angle);
     for (let i = 0; i < k.vertices.length; i += 6) {
@@ -661,17 +763,42 @@ export function qiNianDian(c, { height = 38, diameter = 30 }) {
   return k;
 }
 
-// 天安门, the gate tower of the Imperial City: a deep platform of stone carrying a red hall with two
-// eaves of gold, over the passage the crowds walk through. The 66 m of the platform and its height are
-// the record's own; the pavilion's measures follow the photographs.
-export function gateTower(c, { width = 66, depth = 22, wallH = 13 }) {
+// 天安门 (and 端门 beside it), the gates on the way to the palace: a marble footing, the deep red platform
+// with its five (three at 端门) arches and a parapet of marble on top, and over it the nine-bay tower,
+// two eaves of gold — 34.7 m to the ridge at 天安门. The width, depth and the two heights are the map's
+// and the record's own, filled in by the bake; the 华表 stand where the map has them.
+export function gateTower(c, { width = 121, depth = 41, wallH = 14.6, towerH = 34.7, huabiao = [] }) {
   const k = new Kit();
-  const white = k.part(c.stone, c.stone, 4), red = k.part(c.red, c.red, 8), gold = k.part(c.gold, c.gold);
-  k.box(white, 0, 0, 0, width, depth, wallH);
-  k.box(red, 0, 0, wallH, width * 0.82, depth * 0.82, 8);
-  k.hipRoof(gold, 0, 0, wallH + 8, width * 0.92, depth * 0.95, 3.2, true);
-  k.box(red, 0, 0, wallH + 8 + 3.2, width * 0.64, depth * 0.72, 4);
-  k.hipRoof(gold, 0, 0, wallH + 8 + 3.2 + 4, width * 0.76, depth * 0.86, 4.5, true);
+  const white = k.part(c.stone, c.stone, 4), red = k.part(c.red, c.red, 8), gold = k.part(c.gold, c.gold),
+        dark = k.part(c.dark, c.dark);
+  // the platform, its footing, the arches in its south face and the parapet on its top
+  // (`depth` runs along the axis, x; `width` across it, y)
+  k.box(white, 0, 0, 0, depth + 3, width + 3, 1.7);
+  k.box(red, 0, 0, 1.7, depth, width, wallH - 1.7);
+  const arches = 5, gap = width / (arches + 1.2);
+  for (let i = 0; i < arches; i++) {
+    const y = (i - (arches - 1) / 2) * gap, w = i === (arches - 1) / 2 ? gap * 0.86 : gap * 0.62;
+    k.box(dark, -depth / 2 - 0.3, y, 2.0, 0.6, w, wallH - 3.4);                       // proud of the face, reading as the opening
+  }
+  for (const [px, py, pw, pd] of [[0, width / 2 - 0.45, depth - 1, 0.9], [0, -width / 2 + 0.45, depth - 1, 0.9],
+                                  [depth / 2 - 0.45, 0, 0.9, width - 1], [-depth / 2 + 0.45, 0, 0.9, width - 1]])
+    k.box(white, px, py, wallH, pw, pd, 1.15);                                        // the parapet of marble
+  // the tower: walls of red, the lower eave flying wide, the upper walls and the roof of gold over them;
+  // stacked so the ridge lands at `towerH`
+  const tw = width * 0.78, td = depth * 0.58, lowerWalls = towerH - wallH - 14.5;
+  k.box(red, 0, 0, wallH, td, tw, lowerWalls);
+  k.hipRoof(gold, 0, 0, wallH + lowerWalls - 0.7, tw * 1.3, td * 1.38, 5.6 + 0.7, true, Math.PI / 2);
+  const upZ = wallH + lowerWalls + 3.6, upH = towerH - upZ - 7.2;
+  k.box(red, 0, 0, upZ, td * 0.58, tw * 0.54, upH);
+  k.hipRoof(gold, 0, 0, upZ + upH - 0.8, tw * 0.76, td * 0.84, 7.2 + 0.8, true, Math.PI / 2);
+  // the 华表: a white column, its cloud plate and the beast's ball on top
+  for (const [u, v] of huabiao) {
+    k.prism(white, u, v, 0, 1.3, 1.1, 8);
+    k.prism(white, u, v, 1.3, 8.6, 0.7, 8);
+    k.box(white, u, v, 6.4, 2.6, 0.5, 0.8);                                           // the cloud plate, across
+    k.prism(gold, u, v, 8.6, 9.8, 0.5, 6);
+    k.cap(gold, u, v, 9.8, 0.5, 6);
+  }
   return k;
 }
 
@@ -724,5 +851,142 @@ export function residentialCourt(c, { angle = 0, buildings = [], lawn = null, po
     k.cap(white, x, y, h, r * 0.3, 12);
   }
   for (const s of sculptures) slab(white, s, 2.6);
+  return k;
+}
+
+// 人民英雄纪念碑, the monument in the middle of the square: three steps of granite, the plinth the reliefs
+// wrap, and the shaft drawing in as it rises to 37.94 m. The height is the map's own tag; the steps
+// follow the footprint the map gives and the photographs.
+export function heroMonument(c, { height = 37.94, width = 46, depth = 69 }) {
+  const k = new Kit();
+  const stone = k.part(c.stone, c.stone, 10), grey = k.part(c.grey, c.grey, 10);   // plain stone, no windows
+  k.box(grey, 0, 0, 0, depth, width, 1.5);                                     // the bottom step
+  k.box(stone, 0, 0, 1.5, depth * 0.72, width * 0.72, 1.7);                    // the second step
+  k.box(stone, 0, 0, 3.2, depth * 0.42, width * 0.42, 4.6);                    // the plinth with the reliefs
+  let z = 7.8, d = depth * 0.2, w = width * 0.2;
+  const steps = 4, shaftH = height - 7.8 - 2.4;
+  for (let i = 0; i < steps; i++) {                                            // the shaft, tapering gently
+    k.box(stone, 0, 0, z, d, w, shaftH / steps);
+    z += shaftH / steps;
+    d *= 0.88; w *= 0.88;
+  }
+  k.box(grey, 0, 0, z, d * 1.8, w * 1.8, 2.4);                                 // the cap
+  return k;
+}
+
+// 毛主席纪念堂 and 中国国家博物馆: a plinth of steps, a hall of pale stone with a ring (or one face) of
+// square pillars standing proud of the wall, a cornice and a flat roof with its band. The Memorial Hall
+// is 105.5 m square and 33.6 m tall; the Museum keeps its own footprint, 42.5 m to the cornice, its
+// pillars on the face towards the square. `width` runs across (east-west), `depth` along the axis.
+export function colonnadeHall(c, { width = 105.5, depth = 105.5, height = 33.6, body = 0, porch = 'all', roofBand = 'gold' }) {
+  const k = new Kit();
+  const cream = k.part(c.cream, c.cream, 10), white = k.part(c.white, c.white), gold = k.part(c.gold, c.gold);   // a plain pale-stone wall; the colonnade carries the detail
+  const dv = body || width, du = body || depth, hallH = height - 7.2;   // plinth, cornice and roof band close on `height`
+  k.box(white, 0, 0, 0, du + 6, dv + 6, 2.6);                                  // the plinth of steps
+  k.box(cream, 0, 0, 2.6, du - 3, dv - 3, hallH);                              // the hall, the pillars proud of it
+  const faces = porch === 'all' ? [[0, -1], [0, 1], [-1, 0], [1, 0]]
+               : porch === 'west' ? [[0, 1]] : [[0, -1]];
+  for (const [fx, fy] of faces) {
+    const length = fx ? dv : du;                                               // the face runs this way
+    const bays = Math.max(6, Math.round(length / 5.4));
+    for (let i = 0; i <= bays; i++) {
+      const off = (i / bays - 0.5) * (length - 3);
+      const px = fx ? (du - 3) / 2 * fx : off, py = fx ? off : (dv - 3) / 2 * fy;
+      k.box(cream, px, py, 2.6, 2.2, 2.2, hallH + 1.2);                        // a pillar
+    }
+    const lx = fx ? (du - 1) / 2 * fx : 0, ly = fx ? 0 : (dv - 1) / 2 * fy;
+    k.box(cream, lx, ly, 2.6 + hallH + 1.2, fx ? 2.4 : length, fx ? length : 2.4, 0.9);  // the porch's beam
+  }
+  k.box(cream, 0, 0, 2.6 + hallH + 2.1, du, dv, 1.3);                          // the cornice, flush
+  const zBand = 2.6 + hallH + 3.4, bw = roofBand === 'gold' ? gold : cream;
+  for (const [px, py, pw, pd] of [[0, dv / 2 - 1.8, du, 3.6], [0, -dv / 2 + 1.8, du, 3.6],
+                                  [du / 2 - 1.8, 0, 3.6, dv - 7.2], [-du / 2 + 1.8, 0, 3.6, dv - 7.2]])
+    k.box(bw, px, py, zBand, pw, pd, 0.9);                                     // the roof's band, a rim of it
+  return k;
+}
+
+// 人民大会堂, the hall of the people on the square's west side: a podium of steps, the wings' slab under a
+// flat cornice, the centre bay a step taller, and the colonnade of twelve down the front that faces the
+// square — 46.5 m to the cornice, as the record gives it. The footprint is the map's own.
+export function congressHall(c, { width = 336, depth = 216, height = 46.5 }) {
+  const k = new Kit();
+  const cream = k.part(c.cream, c.cream, 10), white = k.part(c.white, c.white), gold = k.part(c.gold, c.gold);   // a plain pale-stone wall; the colonnade carries the detail
+  const wingH = height * 0.87 - 1.8;
+  k.box(white, 0, 0, 0, depth, width, 1.8);                                    // the podium
+  k.box(cream, 0, 0, 1.8, depth * 0.94, width * 0.97, wingH);                  // the wings' slab
+  k.box(cream, 0, -width * 0.16, 1.8, depth * 0.6, width * 0.4, height - 1.8); // the centre bay, taller
+  const cy = -width * 0.16;
+  for (const [px, py, pw, pd] of [[0, cy + width * 0.21 - 2, depth * 0.62, 4], [0, cy - width * 0.21 + 2, depth * 0.62, 4],
+                                  [depth * 0.31 - 2, cy, 4, width * 0.42 - 4], [-depth * 0.31 + 2, cy, 4, width * 0.42 - 4]])
+    k.box(white, px, py, height - 1.8, pw, pd, 1.5);                           // its cornice, a rim
+  const wz = 1.8 + wingH;
+  for (const [px, py, pw, pd] of [[0, width * 0.485 - 2.2, depth * 0.96, 4.4], [0, -width * 0.485 + 2.2, depth * 0.96, 4.4],
+                                  [depth * 0.48 - 2.2, 0, 4.4, width * 0.97 - 8.8], [-depth * 0.48 + 2.2, 0, 4.4, width * 0.97 - 8.8]])
+    k.box(white, px, py, wz, pw, pd, 1.3);                                     // the wings' cornice, a rim of it
+  const bays = 12;                                                             // the twelve of the colonnade
+  const front = -width * 0.485 + 1.2;                                          // proud of the wings' east face
+  for (let i = 0; i < bays; i++) {
+    const u = (i / (bays - 1) - 0.5) * depth * 0.66;
+    k.box(cream, u, front, 1.8, 3.0, 3.0, height * 0.55);
+  }
+  k.box(cream, 0, front, 1.8 + height * 0.55, depth * 0.7, 4.6, 1.7);          // the porch's beam
+  k.box(gold, 0, front, 1.8 + height * 0.55 + 1.7, depth * 0.68, 4.0, 0.5);
+  return k;
+}
+
+// 正阳门, the great front gate of the old city: a brick platform 13.2 m high with three arches, and over
+// it the tower of two eaves under grey tiles — 42 m in all, the tallest of the gates. The platform's
+// measures are the map's own (clamped to the record's 62 m across where the map drew the walls beside it).
+export function cityGate(c, { width = 62, depth = 24, platformH = 13.2, height = 42 }) {
+  const k = new Kit();
+  const brick = k.part(c.grey, c.grey, 4), red = k.part(c.red, c.red, 8), dark = k.part(c.dark, c.dark),
+        tile = k.part(c.slate, c.slate);
+  const across = Math.min(width, 62);
+  k.box(brick, 0, 0, 0, depth, across, platformH);
+  for (const [w, off] of [[12, 0], [8, -16], [8, 16]])
+    k.box(dark, -depth / 2 - 0.3, off, 2.2, 0.6, w, platformH - 3.6);          // the arches, proud of the face
+  const tw = across * 0.6, td = depth * 1.1, wallH2 = 11;
+  k.box(red, 0, 0, platformH, td, tw, wallH2);
+  k.hipRoof(tile, 0, 0, platformH + wallH2 - 0.6, tw * 1.4, td * 1.34, 3.4 + 0.6, true, Math.PI / 2);
+  k.box(red, 0, 0, platformH + wallH2 + 2.2, td * 0.72, tw * 0.66, 4.6);
+  const topZ = platformH + wallH2 + 2.2 + 4.6 - 0.7;
+  k.hipRoof(tile, 0, 0, topZ, tw * 0.92, td * 1.0, height - topZ, true, Math.PI / 2);
+  return k;
+}
+
+// 正阳门箭楼, the arrow tower at the barbican's south face: a raked platform of brick 12 m high, and the
+// slat tower over it — four bands of walls with three tiers of grey eaves between, the rows of arrow
+// slits dark in every face. 38 m in all, as the record gives it.
+export function arrowTower(c, { width = 62, depth = 32, platformH = 12, height = 38 }) {
+  const k = new Kit();
+  const brick = k.part(c.grey, c.grey, 4), red = k.part(c.red, c.red, 8), dark = k.part(c.dark, c.dark),
+        tile = k.part(c.slate, c.slate);
+  k.box(brick, 0, 0, 0, depth, width, platformH);
+  const tw = width * 0.68, td = depth * 0.78;
+  const bands = [[7.0, 0], [3.2, 2.4], [2.8, 2.2], [2.2, 2.0]];               // walls, then the eave over them
+  let z = platformH;
+  for (let i = 0; i < bands.length; i++) {
+    const [h, eave] = bands[i], shrink = 1 - i * 0.1;
+    k.box(red, 0, 0, z, td * shrink, tw * shrink, h);
+    for (const face of [-1, 1]) k.box(dark, face * (td * shrink / 2 + 0.25), 0, z + 1.6, 0.5, tw * shrink * 0.7, 2.2);  // the slits
+    z += h;
+    if (eave && z + eave < height - 4) {
+      k.hipRoof(tile, 0, 0, z - 0.5, tw * shrink * 1.3, td * shrink * 1.35, eave + 0.5, true, Math.PI / 2);
+      z += eave;
+    }
+  }
+  k.hipRoof(tile, 0, 0, z - 0.5, tw * 0.6, td * 0.62, height - z + 0.5, true, Math.PI / 2);   // the roof
+  return k;
+}
+
+// 国旗杆, the flagpole the square is known by: a granite base, a white pole 22.5 m, and the flag at its
+// head. The height is the map's own tag.
+export function flagpole(c, { height = 22.5 }) {
+  const k = new Kit();
+  const white = k.part(c.white, c.white), red = k.part(c.red, c.red), metal = k.part(c.metal, c.metal);
+  k.box(white, 0, 0, 0, 4.5, 4.5, 1.3);                                        // the base
+  k.prism(white, 0, 0, 1.3, height, 0.3, 8);                                   // the pole
+  k.prism(metal, 0, 0, height, height + 0.7, 0.34, 6);                         // the ball on top
+  k.quad(red, [[0.3, -0.15, height - 3.4], [5.1, -0.15, height - 3.4], [5.1, -0.15, height - 0.7], [0.3, -0.15, height - 0.7]], 0, -1);   // the flag
   return k;
 }

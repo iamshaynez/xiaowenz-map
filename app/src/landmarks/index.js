@@ -5,8 +5,11 @@ import * as models from './models.js';
 
 // what the models call their materials, as palette indices
 // how deep the foot of a model sits below the ground it stands on: a tower on a hill is bedded in, so that
-// no gap shows where the slope falls away; a bridge's deck must meet the road at its ends, so not at all
-const BED = { archBridge: 0, trussBridge: 0, corridorBridge: 0, residentialCourt: 1.2 };
+// no gap shows where the slope falls away; a bridge's deck must meet the road at its ends, so not at all;
+// the palace and the square's buildings stand on flat ground and only half a metre in
+const BED = { archBridge: 0, trussBridge: 0, corridorBridge: 0, residentialCourt: 1.2,
+  forbiddenCity: 0.5, gateTower: 0.5, heroMonument: 0.3, colonnadeHall: 0.3, congressHall: 0.3,
+  cityGate: 0.3, arrowTower: 0.3, flagpole: 0.2 };
 const ROLES = { stone: 'stone_pale', tile: 'tile_dark', wall: 'whitewash_aged', wood: 'wood_dark', metal: 'metal_pale', red: 'temple_red', path: 'paving',
   steel: 'metal_dark', deck: 'rail', concrete: 'concrete_pale', white: 'panel_white', grass: 'pitch', glass: 'glass_blue', rose: 'plaster_rose',
   brick: 'brick_red', cream: 'plaster_cream', gold: 'gild', grey: 'concrete_grey', silver: 'metal_pale', dark: 'window_dark',

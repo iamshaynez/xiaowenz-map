@@ -194,6 +194,8 @@ def standing(geom, where):
 def entry(c, osm, group, row):
     """One landmark of the table, as the app reads it, stood on the feature it names and placed by longitude and latitude."""
     x, y, angle, span = standing(find(osm, row["layer"], row["name"], row.get("tag")), row.get("place"))
+    if row.get("angle") is not None:
+        angle = row["angle"]                    # an angle said in the table wins (a gate facing the walls' own way)
     lon, lat = c.unproject(x, y)
     view = row.get("view", {"scale": 0})          # a part is not flown to on its own: no view is given for it
     item = {"title": row["title"], "group": group, "lon": round(float(lon), 6), "lat": round(float(lat), 6),
@@ -230,6 +232,11 @@ def build(c, log=print):
         if row["group"] not in groups:
             raise SystemExit(f"the landmark {row['title']!r} is in the group {row['group']!r}, which is not among the city's: {', '.join(groups)}")
         rows.append(entry(c, osm, row["group"], row))
+    for row, said in zip(rows, table["landmarks"], strict=True):
+        gen = said.get("gen")
+        if gen:                                  # a plan measured from the map (the palace and the square)
+            from . import palace
+            getattr(palace, f"plan_{gen}")(c, osm, row, said, log=log)
     counters = {}                                   # ids: the group's number, then the order within it
     for row, said in zip(rows, table["landmarks"], strict=True):
         counters[row["group"]] = counters.get(row["group"], 0) + 1
