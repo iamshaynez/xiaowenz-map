@@ -181,6 +181,9 @@ export function createInterface(app) {
   // middle, not its foot, at the centre of the frame: the camera centre moves towards the viewer by as
   // much of the ground as the landmark's height takes up on the page.
   function place(landmark, pitch = Math.PI / 6, keepYaw = false) {
+    // a landmark may hold a pitch of its own — its standard portrait taken from higher up: a church in a
+    // canyon of towers (圣帕特里克、东京站) is read from above the roofs, where its sightlines are its own
+    if (arguments.length < 2 && landmark.view.pitch !== undefined) pitch = landmark.view.pitch;
     const focus = landmark.focus ?? 8;
     // the model stands on the ground (bedded into it as the renderer places it), so its middle is that much
     // above the sea; the ground's height is the bake's, good before the tile under it has loaded

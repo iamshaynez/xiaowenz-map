@@ -26,15 +26,17 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 // painted in its own colours. It was not, for a while: the buildings' shader read every wall as the first
 // colour of the table (D048)
 const KIT_COLOURS = ['stone_pale', 'tile_dark', 'whitewash_aged', 'wood_dark', 'metal_pale', 'temple_red', 'paving', 'metal_dark', 'rail',
-  'concrete_pale', 'panel_white', 'pitch', 'concrete_grey', 'gild', 'glass_blue', 'glass_teal', 'tile_slate', 'window_dark', 'brick_red', 'plaster_cream', 'roof_flat_grey', 'water_lake'];
+  'concrete_pale', 'panel_white', 'pitch', 'concrete_grey', 'gild', 'glass_blue', 'glass_teal', 'tile_slate', 'window_dark', 'brick_red', 'plaster_cream', 'roof_flat_grey', 'water_lake',
+  'i_orange', 'copper_green'];
 const OWN_COLOUR_SHARE = 0.25;
 // per landmark: a lower share of own colours, where the view is known to hold the model half in shade —
 // 1-05 苏堤六桥 stands under its own causeway trees, whose shadows sweep the arches at the standard yaw
 const OWN_COLOUR_LEAST = { '1-05': 0.18 };
 // per city: the landmarks whose view is deliberately not centred (a causeway runs across it; the Pearl's
 // standard shot stands aside on the Bund), and the least pixels a small built landmark has to show
-const LINEAR = { hz: ['1-05', '2-03'], sh: ['1-05'], cd: [], bj: ['1-02'] };   // bj 1-02 天安门广场: the square's view deliberately holds its flanking halls and the statue at its west edge
-const BUILT_LEAST = { hz: { '1-05': 60, '2-03': 800 }, sh: {}, cd: { '2-02': 250 }, bj: { '3-01': 120 } };   // bj 3-01 佛香阁: a small pagoda on the hill   // 2-02 崇丽阁: a small pagoda in a big park
+const LINEAR = { hz: ['1-05', '2-03'], sh: ['1-05'], cd: [], bj: ['1-02'], dj: [], ny: [] };   // bj 1-02 天安门广场: the square's view deliberately holds its flanking halls and the statue at its west edge
+const BUILT_LEAST = { hz: { '1-05': 60, '2-03': 800 }, sh: {}, cd: { '2-02': 250 }, bj: { '3-01': 120 },
+  dj: { '2-01': 400, '2-02': 400, '2-03': 250, '2-04': 700, '3-02': 400, '4-02': 700 },   ny: { '1-01': 500, '2-01': 900, '2-05': 900 } };   // dj 2-01 雷门 2-02 宝藏门 2-03 五重塔 3-02 大鸟居: 小件；2-04 晴空塔细高；4-02 东京站的取景从 60° 俯角看   // ny 1-01 自由女神: 小件；2-01 帝国大厦与 2-05 圣帕特里克: 楼谷里的取景从 55–60° 俯角看   // bj 3-01 佛香阁: a small pagoda on the hill   // cd 2-02 崇丽阁: a small pagoda in a big park
 const OFF_CENTRE_PX = 40, SEEN_SHARE = 0.4, PLACE_COVER = 0.4;
 
 (async () => {
@@ -126,9 +128,9 @@ const OFF_CENTRE_PX = 40, SEEN_SHARE = 0.4, PLACE_COVER = 0.4;
     for (const { id, built, clicks } of rows) {
       const cell = m => {
         if (!built) return `${(100 * m.cover).toFixed(0)}% / ${(100 * m.whole).toFixed(0)}%`.padEnd(30);
-        if (!m.all) return 'nothing in frame';
+        if (!m.all || !m.box) return `no box in frame (${m.seen}/${m.all})`;
         const w = m.box[2] - m.box[0] + 1, h = m.box[3] - m.box[1] + 1;
-        return `${String(m.seen).padStart(5)}/${String(m.all).padStart(5)} ${String(w).padStart(3)}x${String(h).padStart(3)} at ${m.centre.join(',')} own ${(100 * m.own).toFixed(0)}%`.padEnd(44);
+        return `${String(m.seen).padStart(5)}/${String(m.all).padStart(5)} ${String(w).padStart(3)}x${String(h).padStart(3)} at ${(m.centre || [0, 0]).join(',')} own ${(100 * m.own).toFixed(0)}%`.padEnd(44);
       };
       console.log(`${id}  ${clicks.map(cell).join('  ')}  ${clicks[0].scale.toFixed(2)} px/m`);
     }
@@ -137,7 +139,7 @@ const OFF_CENTRE_PX = 40, SEEN_SHARE = 0.4, PLACE_COVER = 0.4;
         check(clicks.every(m => m.cover >= PLACE_COVER), `${id}: the middle of the view is a place, not white (${clicks.map(m => `${(100 * m.cover).toFixed(0)}%`).join(', ')})`);
         continue;
       }
-      const least = BUILT_LEAST[CITY][id] ?? 1500, centred = m => LINEAR[CITY].includes(id) || Math.hypot(...m.centre) <= OFF_CENTRE_PX;
+      const least = BUILT_LEAST[CITY]?.[id] ?? 1500, centred = m => LINEAR[CITY]?.includes(id) || (m.centre && Math.hypot(...m.centre) <= OFF_CENTRE_PX);
       const good = clicks.filter(m => m.seen >= least && m.seen >= m.all * SEEN_SHARE && m.centre && centred(m)).length;
       check(good >= 2, `${id}: seen from ${good} of 3 sides (needs 2): ${clicks.map(m => `${m.seen}/${m.all} at ${m.centre}`).join(', ')}`);
       const painted = clicks.filter(m => m.own >= (OWN_COLOUR_LEAST[id] ?? OWN_COLOUR_SHARE)).length;

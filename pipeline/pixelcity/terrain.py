@@ -118,6 +118,14 @@ def build(city, paths=None, log=print):
     grid = top * (1 - ty) + bottom * ty
     voids = int(numpy.isnan(grid).sum())
     grid = _fill(grid)
+    # 裸地滤波：有的高程源读到的是"含楼顶的表面"（GLO-30 的雷达在高楼城市里量的是屋顶），一圈楼就是
+    # 一座 50–180 米的假丘。城市在 city.json 里说 "demFilter"（米，如 240）才开：把格子按这个尺寸分块
+    # 取中数，四个半块相位都取一遍、每个格子拿最低的那份——形态学的开运算。比一块窄的尖（一栋楼的
+    # 楼顶）被洗掉，四相位都同意的地形（台地、真山）留下。东京的 FABDEM 干净不用开；曼哈顿要开。
+    metres_filter = city.definition.get("demFilter")
+    if metres_filter:
+        grid = _bare_earth(grid, max(2, round(float(metres_filter) / cell)))
+        log(f"terrain: a bare-earth pass at {metres_filter:.0f} m (the source reads the rooftops)")
     metres = numpy.clip(numpy.rint(grid), NODATA + 1, 32767).astype(numpy.int16)[::-1]  # row 0 is the northernmost
     # 城市不必在海边：把整幅地形减去它的最低点，让地面回到 0 米附近。楼群、树、桥、名字的高度都
     # 从这幅格子上来，会跟着一起降；页面的深度窗口假定地面在 0 米附近，i16 的高度格（2.5 厘米一格，
@@ -125,6 +133,37 @@ def build(city, paths=None, log=print):
     metres -= int(metres.min())
     log(f"terrain: {len(pieces)} tile{'s' if len(pieces) != 1 else ''} read, {nx} x {ny} cells of {cell:.0f} m, {metres.min()}..{metres.max()} m (rebased to the lowest ground), {voids} void cells filled from neighbours")
     return metres
+
+
+def _bare_earth(grid, block):
+    """The grey opening of the grid at `block` cells: an erosion (block minima) then a dilation (block maxima),
+    each exact at four half-block shifts — min and max survive the block cut, medians would not. -> the grid
+    with its narrow peaks (a tower's roof in a surface-model DEM) washed off; ground a block wide or broader
+    (a plateau, a hill) keeps its height and its edges."""
+    eroded = _block_reduce(grid, block, "min", numpy.minimum)
+    return _block_reduce(eroded, block, "max", numpy.maximum)
+
+
+def _block_reduce(grid, block, kind, ufunc):
+    """The `kind` (min or max) of every `block`-cell square, sampled back at each cell: the grid of overlapping
+    block windows, taken at four half-block shifts so that every cell gets a window's own answer, and folded
+    across the shifts by the ufunc (minimum for an erosion, maximum for a dilation)."""
+    b = int(block)
+    H, W = grid.shape
+    lh = -(-(H + b) // b) * b          # enough padded rows that the last block holds cell H-1 at either shift
+    lw = -(-(W + b) // b) * b
+    g = numpy.pad(grid, ((b, lh + b - H), (b, lw + b - W)), mode="edge")
+    out = None
+    for dy in (0, b // 2):
+        for dx in (0, b // 2):
+            view = g[dy:dy + lh, dx:dx + lw]           # 上/左各垫了 b 格边值，任一相位都是从格 (0,0) 覆盖到 (H,W)
+            reduced = getattr(view.reshape(lh // b, b, lw // b, b), kind)(axis=(1, 3))
+            # 原格 (i, j) 在这条切片的第 ((i + b - dy)//b, (j + b - dx)//b) 块里
+            ks = (numpy.arange(H) + b - dy) // b
+            ms = (numpy.arange(W) + b - dx) // b
+            picked = reduced[ks[:, None], ms[None, :]]
+            out = picked if out is None else ufunc(out, picked)
+    return out
 
 
 def save(city, grid, path):

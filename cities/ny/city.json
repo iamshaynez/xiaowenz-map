@@ -1,0 +1,170 @@
+{
+ "_comment": "一座城一份：范围、投影、要哪些原始数据，以及这座城自己的规矩（look）。管线和发布脚本都读它。再加一座城，就再建一个 cities/<id>/。",
+ "id": "ny",
+ "name": "纽约",
+ "en": "New York",
+ "subtitle": "五大区",
+ "bounds": [
+  -74.26,
+  40.49,
+  -73.7,
+  40.93
+ ],
+ "epsg": 32618,
+ "origin": [
+  562000,
+  4482000
+ ],
+ "sources": {
+  "_comment": "bounds 是主城区的经纬度：西、南、东、北——纽约五大区全境，西到史泰登岛西缘，北到布朗克斯北缘；哈德逊河对岸的泽西城、纽瓦克也在框内。epsg 是投影（UTM 18N，单位米，北朝上），origin 是这个世界坐标的原点。sources 是四样原始数据：OSM 用 Geofabrik 的纽约州与新泽西州两个州级包——市界跨州，泽西城在新泽西州，所以一个框吃两个包，管线把两包拼起来；楼高数据集 3D-GloBFP 的瓦片和下载地址（353 号块：西经 75–73.75、北纬 40–41.25，曼哈顿以西；354 号块：西经 73.75–72.5，曼哈顿以东，主城区跨西经 73.75 整线，要两块）；地形 FABDEM（布里斯托大学在 GLO-30 上去掉林与楼的裸地版——GLO-30 在这两城是含楼顶的表面模型，曼哈顿会读到 75–180 米的\"楼丘\"） 一度一块（跨西经 75、74 两度线，要两块）；土地覆盖 ESA WorldCover 三度一块（N39W075 盖住 39–42 度北、75–72 度西的纽约）。来源与许可见 docs/DATA-SOURCES.md。",
+  "osm": [
+   "https://download.geofabrik.de/north-america/us/new-york-latest.osm.pbf",
+   "https://download.geofabrik.de/north-america/us/new-jersey-latest.osm.pbf"
+  ],
+  "buildings": {
+   "tile": [
+    "353",
+    "354"
+   ],
+   "url": "https://figshare.com/articles/dataset/3D-GloBFP_the_first_global_three-dimensional_building_footprint_dataset_PART_grid_ID_0-400_/28879733",
+   "files": {
+    "353": "https://ndownloader.figshare.com/files/54012776",
+    "354": "https://ndownloader.figshare.com/files/54012731"
+   }
+  },
+  "dem": [
+   "N40_00_W075_00",
+   "N40_00_W074_00"
+  ],
+  "landcover": "N39W075",
+  "demUrl": {
+   "N40_00_W074_00": "https://huggingface.co/buckets/links-ads/fabdem/resolve/tiles/N40W080-N50W070_FABDEM_V1-2/N40W074_FABDEM_V1-2.tif",
+   "N40_00_W075_00": "https://huggingface.co/buckets/links-ads/fabdem/resolve/tiles/N40W080-N50W070_FABDEM_V1-2/N40W075_FABDEM_V1-2.tif"
+  }
+ },
+ "look": {
+  "_comment": "这座城自己的规矩，画法上和别的城不一样的地方。eastAsia：这里没有东亚的寺庙，教堂按西式画（石造公共建筑，尖顶由图纸按 religion 命令页起尖）。houseStyle：historic 圈里低层房子的材质——这里是褐石与红砖的联排。rivers：名字里带这些词的水道用江水的土黄色——哈德逊、东河是含泥的潮汐水道；海湾（上湾、下湾、牙买加湾）不在此列，按青绿画。water：报告里量面积的那片水。historic：老街区，圈内低层房子按老样子画（褐石），village 为 true 的圈里一律矮——格林尼治村、布鲁克林高地一带的联排，楼高数据在那儿不可信。modern：玻璃幕墙的商务区，圈内的高楼多按写字楼画。",
+  "eastAsia": false,
+  "rivers": [
+   "Hudson",
+   "East River",
+   "Harlem River",
+   "Newtown Creek",
+   "Passaic"
+  ],
+  "water": {
+   "name": "Upper New York Bay",
+   "at": [
+    -74.085,
+    40.67
+   ]
+  },
+  "historic": [
+   {
+    "at": [
+     -74.002,
+     40.7335
+    ],
+    "radius": 0.6,
+    "village": true,
+    "note": "格林尼治村、SoHo、翠贝卡：联排的老城"
+   },
+   {
+    "at": [
+     -73.993,
+     40.6975
+    ],
+    "radius": 0.35,
+    "village": true,
+    "note": "布鲁克林高地：褐石阶梯"
+   },
+   {
+    "at": [
+     -73.981,
+     40.671
+    ],
+    "radius": 0.55,
+    "village": true,
+    "note": "公园坡：褐石住宅区"
+   },
+   {
+    "at": [
+     -73.9495,
+     40.8085
+    ],
+    "radius": 0.5,
+    "village": true,
+    "note": "哈莱姆：联排与教堂"
+   }
+  ],
+  "modern": [
+   {
+    "at": [
+     -73.9855,
+     40.755
+    ],
+    "radius": 1.1,
+    "note": "中城"
+   },
+   {
+    "at": [
+     -74.0125,
+     40.7075
+    ],
+    "radius": 0.75,
+    "note": "下城金融区"
+   },
+   {
+    "at": [
+     -73.949,
+     40.7445
+    ],
+    "radius": 0.65,
+    "note": "长岛市"
+   },
+   {
+    "at": [
+     -73.989,
+     40.6925
+    ],
+    "radius": 0.55,
+    "note": "下布鲁克林"
+   },
+   {
+    "at": [
+     -74.042,
+     40.7295
+    ],
+    "radius": 0.6,
+    "note": "泽西城纽波特"
+   }
+  ],
+  "houseStyle": "brownstone",
+  "trees": {
+   "_comment": "这座城自己的树：行道树是梧桐（悬铃木，纽约的街树九成是它），林地是橡树与枫（按梧桐与松画），草坪里樱花与垂柳是借来的春色。",
+   "woods": [
+    "plane",
+    "plane",
+    "plane",
+    "pine",
+    "camphor"
+   ],
+   "lawns": [
+    "plane",
+    "plane",
+    "camphor",
+    "camphor",
+    "blossom",
+    "blossom",
+    "willow",
+    "pine"
+   ],
+   "streets": "plane"
+  }
+ },
+ "tour": {
+  "_comment": "导览：沿着地标表第一组的地标依次飞过去。label 是按钮上的字。没有这一项就不出导览按钮。",
+  "label": "海港导览"
+ },
+ "demFilter": 240
+}

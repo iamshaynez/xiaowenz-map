@@ -193,6 +193,9 @@ async function boot() {
   const camera = renderer.city;
   // 走进城市：街景环视、行走、驾驶（walk/walk.js）。工具面板的按钮和 G 键进出，E 上/下车
   const walk = new Walk({ camera, world, renderer, keys: null });
+  const leftHand = city.drive === 'left';        // 哪一侧行车：东京靠左，其余靠右（城市清单带 drive）
+  renderer.traffic.leftHand = leftHand;
+  walk.leftHand = leftHand;
   const [west, south, east, north] = index.bounds;
   camera.pitch = Math.PI / 6;
   // the camera that holds the whole region, with a margin, at this pitch and yaw. The region's extent is

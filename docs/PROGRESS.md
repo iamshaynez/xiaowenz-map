@@ -238,3 +238,20 @@
 - 没做：车道线、桥面投影、钱塘江大桥的下层、钱江新城几座建筑的手工模型、全景与城区之间的过渡、手机上"像素"设置不起作用。
 - **按名字找地方的限制**（D062）：名字只来自 OpenStreetMap——主路搜得到（高速、快速路、主干道九成以上有名字），小区里的小路、人行道大多没有名字（一到一成）；由楼高数据集补出来的楼没有名字；位置是 OSM 上的点和轮廓，不是实测；俗名靠 `cities/hz/aliases.json`，目前 19 条。数字在 `cities/hz/DATA-REPORT.md`"名字"一节。瓦片里原有的 PLCE 段照旧烘焙、照旧没有人用。
 - **钱塘江画的是青绿色，不是文档里说的土黄色**（做 D062 时发现的，原有的问题，没有动）。江面在 OSM 里是一整块没有名字的水面，D053"名字里有钱塘才是江"的规则对它不生效，只有沿江水道线两侧 12 米宽的一条是土黄色；全景和街区里看到的江是运河的青绿（实测 `(78,124,112)`，和 `water_canal` 一样），README 的首图里也是如此。修法是让无名的水面认它里面那条水道的名字，和名字索引里"认水面"是同一条规则；要重烘，所有带江的画面都会变。等你点头（`REVIEW-QUEUE.md` 32）。
+
+## 第五、六城：东京与纽约（2026-12-01，你说的"做两个新城市"）
+
+- [x] 数据源：Geofabrik 关东包（527 MB，东京一都六县）+ 纽约州与新泽西州两个州级包（城市清单的 "osm" 认一列地址）；GloBFP 东京 2487 一块、纽约 353/354 两块（figshare API 按文件名 bbox 反查，照 D086 成都的做法）；Copernicus 两城 3+1 块、WorldCover 各一块——**西经瓦片命名**（N/S/E/W 翻转）补进 sources.py，四座老城回归通过
+- [x] 多包提取：市界跨州的城（纽约）先把两包经 pyosmium `MergeInputReader.apply_to_reader` 合成 `osm-merged.osm.pbf` 再装配——跨州的水面关系（上湾）单包装配不出来、第一版纽约把 32% 面积的湾画成了沙地，这是本轮最大的坑
+- [x] 城市定义 cities/dj（23区，UTM 54N）、cities/ny（五大区+泽西城，UTM 18N）：look 圈（下町×3、山手寺社×5；褐石村×4、商务区×5）、rivers（隅田川等 8 条 / 哈德逊东河哈莱姆 4 条）、drive 左/右、eastAsia、houseStyle（japan / brownstone）、trees（东京樟+松樱 / 纽约梧桐）
+- [x] 管线习惯改造：eastAsia 开关（西式教堂→公共建筑+尖顶）、houseStyle 材质表、树种按城配、water_label 认"川"、report 经纬度 W/S、地标注解 `landmarks.py` 的行/件可写 `at:[lon,lat]`（地图画了没名字的东西，量出来的落位）
+- [x] 品牌 94→159（东京 34、纽约 31，全部表尾追加——已发布四城零位移零告警；通用字标，brandmarks.js 重生成）+ 调色板末尾 brown_brick / i_orange / copper_green
+- [x] 页面：drive 靠左行驶（行车/停车/上下车换边）、cities.json 带 drive 字段（manifest.mjs 的 shown()，deploy 测试同步）
+- [x] 新套件十一件：latticeTower（东京塔 333/晴空塔 634）、suspensionBridge（布鲁克林/曼哈顿/彩虹）、torii、templeGate（雷门灯笼）、templeHall、marunouchiStation（朝向从轮廓量 -1.8065 rad）、chrysler、oneWtc、wedgeBuilding、liberty（93 m 与台场 12.5 m 同一件）
+- [x] 地标 18+17 处名字逐条核过（金龍山 浅草寺、本殿、Saint Patrick's 弯撇号、東京都庁舎 第一本庁舎、台场取 LOVE Sign 点）；部件升行（雷门/五重塔/大鸟居——部件不进搜索索引，别名指部件会空）；楼谷地标 clear 加码（克莱斯勒 90/熨斗 80/圣帕特里克 120/东京站 90）后重烘
+- [x] **地形换裸地**：GLO-30 在高楼城市是"含楼顶的表面模型"（曼哈顿 75–180 米楼丘，圣帕特里克被埋进自己的地丘）→ FABDEM（`sources.demUrl` 按瓦片名给地址）+ 纽约 `demFilter: 240`（纯 numpy 的精确开运算：块 min 侵蚀 + 块 max 膨胀 × 四相位，台地边缘不啃）；东京 FABDEM 即用（山手台地 9–42 m 与真值一致）
+- [x] 渡轮 routes.json（史泰登岛渡轮、中城—威霍肯、隅田川—台场水上巴士；端点离岸、隅田川从中心线采样，逐点预检在水面内）
+- [x] 烘焙：dj 3,689,998 栋 / 1786 瓦 / 2.8 GB（楼高中位 6 m、有来源 82.3%）；ny 1,817,450 栋 / 2450 瓦 / 1.7 GB（OSM height 标签 59%、有来源 96.4%）；数据报告两城现算重出
+- [x] 验收：npm test 全绿（130 项 + 品牌表/瓦片命名新测试）；landmark-views dj/ny（分城阈值表进 BUILT_LEAST，打印循环加了 no-box 防御）；city-views 17+17 张目检（彩虹桥、布鲁克林双桥、上湾女神、中城楼海、浅草寺社、下町街区都成立）
+- [ ] 你看画面定口味（REVIEW-QUEUE 91–97）：水面格线、湾中浅斑、东京中高层质感、东京塔取景、渡轮船色、纽约褐石比例、两城树种
+

@@ -1,0 +1,250 @@
+{
+ "_comment": "纽约的地标：名字对着提取后的 osm.pkl 核过（pipeline/pixelcity/landmarks.py 按这里的 layer+name 在地图里查）。尺寸是真实的；只把轮廓留给地图的（中央公园、大都会）不写 kit。",
+ "groups": [
+  "海港",
+  "天际线",
+  "公园"
+ ],
+ "landmarks": [
+  {
+   "title": "自由女神像",
+   "group": "海港",
+   "layer": "places",
+   "name": "Statue of Liberty",
+   "kit": {
+    "model": "liberty",
+    "height": 93,
+    "statue": 44
+   },
+   "clear": 110,
+   "view": {
+    "scale": 0.32
+   },
+   "note": "自由岛上的铜像：法国铸的礼物，右手举着火炬，脚下的星形要塞是十一角的老 Fort Wood。从炮台公园的渡口望过去，铜绿在海上泛着光。"
+  },
+  {
+   "title": "布鲁克林大桥",
+   "group": "海港",
+   "layer": "roads",
+   "name": "Brooklyn Bridge",
+   "tag": [
+    "bridge",
+    "yes"
+   ],
+   "kit": {
+    "model": "suspensionBridge",
+    "length": 1053,
+    "width": 26,
+    "towerH": 84,
+    "deckZ": 39,
+    "towerAt": 0.4616,
+    "stone": true,
+    "cable": "dark"
+   },
+   "clear": 17,
+   "view": {
+    "scale": 0.42
+   },
+   "note": "1883 年的石门吊桥：哥特式双孔门塔从东河里立起来，第一根钢缆上的灯串过河五十年。木板人行道在钢缆之间，走上去能看见下城的楼。"
+  },
+  {
+   "title": "曼哈顿大桥",
+   "group": "海港",
+   "layer": "roads",
+   "name": "Manhattan Bridge",
+   "tag": [
+    "bridge",
+    "yes"
+   ],
+   "kit": {
+    "model": "suspensionBridge",
+    "length": 1854,
+    "width": 32,
+    "towerH": 102,
+    "deckZ": 41,
+    "towerAt": 0.2417,
+    "stone": false,
+    "cable": "dark"
+   },
+   "clear": 20,
+   "view": {
+    "scale": 0.45
+   },
+   "note": "1909 年的钢吊桥，布鲁克林大桥的弟弟：四股地铁线从桥肚子里过河，桥头堡的凯旋门立在 DUMBO 那一侧。"
+  },
+  {
+   "title": "华尔街·铜牛",
+   "group": "海港",
+   "layer": "places",
+   "name": "Charging Bull",
+   "view": {
+    "scale": 2.2
+   },
+   "note": "街口的铜牛：1989 年圣诞夜被艺术家偷偷放在交易所门前，第二天就成了华尔街自己——牛市里人人来摸它的角。"
+  },
+  {
+   "title": "炮台公园",
+   "group": "海港",
+   "layer": "land",
+   "name": "Battery Park",
+   "view": {
+    "scale": 0.8
+   },
+   "note": "曼哈顿的南尖：荷兰人的炮台换成了草坪和渡口，克林顿城堡里卖去自由岛的船票，海湾对岸是泽西城和史泰登岛。"
+  },
+  {
+   "title": "帝国大厦",
+   "group": "天际线",
+   "layer": "buildings",
+   "name": "Empire State Building",
+   "kit": {
+    "model": "tierTower",
+    "height": 443,
+    "width": 57,
+    "podium": 26,
+    "spire": 62,
+    "tiers": 9
+   },
+   "clear": 78,
+   "view": {
+    "scale": 0.32
+   },
+   "note": "四百四十三米的五竖笔大楼，410 天建成：86 层和 102 层两个观景台，过节的时候楼顶的灯换一副颜色。"
+  },
+  {
+   "title": "克莱斯勒大厦",
+   "group": "天际线",
+   "layer": "buildings",
+   "name": "Chrysler Building",
+   "kit": {
+    "model": "chrysler",
+    "height": 319,
+    "width": 36,
+    "crown": 62
+   },
+   "clear": 90,
+   "view": {
+    "scale": 0.44,
+    "pitch": 0.9555
+   },
+   "note": "装饰艺术的一顶钢盔：七道弧圈叠成塔冠，白钢的鹰头滴水嘴探出楼角。1930 年只做了十一个月的世界最高，被帝国大厦压了过去。"
+  },
+  {
+   "title": "世贸中心一号楼",
+   "group": "天际线",
+   "layer": "buildings",
+   "name": "One World Trade Center",
+   "kit": {
+    "model": "oneWtc",
+    "height": 541,
+    "width": 64,
+    "roof": 417
+   },
+   "clear": 52,
+   "view": {
+    "scale": 0.3
+   },
+   "note": "541.3 米，1776 英尺——宣言的那一年。玻璃墙随上升扭过四分之一转，124 米的天线在原址上头接着天。"
+  },
+  {
+   "title": "熨斗大厦",
+   "group": "天际线",
+   "layer": "buildings",
+   "name": "Flatiron Building",
+   "kit": {
+    "model": "wedgeBuilding",
+    "length": 94,
+    "width": 30,
+    "tip": 2.2,
+    "height": 80,
+    "ground": 6
+   },
+   "clear": 80,
+   "view": {
+    "scale": 0.78,
+    "pitch": 0.9555
+   },
+   "note": "百老汇斜穿五大道切出的三角地：楼尖只有两米宽，风从两头灌过来，1902 年起绅士们在这儿围观女人的裙子被吹起来。"
+  },
+  {
+   "title": "圣帕特里克大教堂",
+   "group": "天际线",
+   "layer": "buildings",
+   "name": "Saint Patrick’s Cathedral",
+   "kit": {
+    "model": "gothicChurch",
+    "length": 101,
+    "width": 34,
+    "tower": 66,
+    "spire": 34,
+    "towerWidth": 10
+   },
+   "clear": 120,
+   "view": {
+    "scale": 0.65,
+    "pitch": 1.05
+   },
+   "note": "第五大道上的哥特双塔：白大理石砌在摩天楼中间，1878 年开幕时四周还没有高楼——是曼哈顿长上来把它围住的。"
+  },
+  {
+   "title": "中央车站",
+   "group": "天际线",
+   "layer": "buildings",
+   "name": "Grand Central Terminal",
+   "view": {
+    "scale": 0.7
+   },
+   "note": "44 个站台的大中央：候车大厅的天花画着黄道的星座（是照镜子画的，所以东在天上西在地下），门前那只黄铜四面钟永远走着正点。"
+  },
+  {
+   "title": "时代广场",
+   "group": "天际线",
+   "layer": "places",
+   "name": "Times Square",
+   "view": {
+    "scale": 1.2
+   },
+   "note": "世界的十字路口：整面楼的广告屏从口袋里的灯箱长成了一片人造白昼，跨年夜的水晶球从 One Times Square 顶上落下来。"
+  },
+  {
+   "title": "洛克菲勒中心",
+   "group": "天际线",
+   "layer": "places",
+   "name": "Rockefeller Center",
+   "view": {
+    "scale": 0.6
+   },
+   "note": "大萧条里盖起来的石头城：19 座楼围出一个下沉广场，冬天是一面滑冰场，圣诞树立了九十年，顶上 259 米的巨石之巅看得见中央公园。"
+  },
+  {
+   "title": "中央公园",
+   "group": "公园",
+   "layer": "land",
+   "name": "Central Park",
+   "view": {
+    "scale": 0.35
+   },
+   "note": "曼哈顿中间的一块 340 公顷绿底：1858 年奥姆斯特德画的地，湖、草地和石桥都在楼山中间留着——楼是绕着它长的。"
+  },
+  {
+   "title": "大都会艺术博物馆",
+   "group": "公园",
+   "layer": "buildings",
+   "name": "Metropolitan Museum of Art",
+   "view": {
+    "scale": 0.55
+   },
+   "note": "公园东边的 Met：四百个展厅从埃及神殿排到屋顶花园，台阶上坐满了歇脚的人——曼哈顿的客厅。"
+  },
+  {
+   "title": "华盛顿广场公园",
+   "group": "公园",
+   "layer": "land",
+   "name": "Washington Square Park",
+   "view": {
+    "scale": 0.9
+   },
+   "note": "格林尼治村的大门：白石拱门后头是纽约大学的地盘，喷泉边棋摊和琴声各占一角，地底下还压着两百年的乱葬岗。"
+  }
+ ]
+}

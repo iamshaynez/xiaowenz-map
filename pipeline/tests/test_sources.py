@@ -192,5 +192,33 @@ class Ensuring(unittest.TestCase):
         self.assertEqual(self.server.asked, [])
 
 
+class TileNames(unittest.TestCase):
+    """How a degree cell is named: east of Greenwich as it always was; south or west the letter turns, as the
+    sources themselves name them (New York stands at 40-41 north, 75-73 west; Tokyo at 35-36 north, 139-141 east)."""
+
+    def test_east_and_west_of_nought(self):
+        self.assertEqual(sources.dem_cell(120.4, 30.9), "N30_00_E120_00")
+        self.assertEqual(sources.dem_cell(-74.20, 40.60), "N40_00_W075_00")
+        self.assertEqual(sources.dem_cell(-73.60, 40.80), "N40_00_W074_00")
+        self.assertEqual(sources.dem_cell(139.70, 35.65), "N35_00_E139_00")
+        self.assertEqual(sources.dem_cell(140.05, 35.70), "N35_00_E140_00")
+        self.assertEqual(sources.dem_cell(-1.5, -0.4), "S01_00_W002_00")
+
+    def test_land_cover_three_degrees_a_side(self):
+        self.assertEqual(sources.cover_cell(121.5, 31.2), "N30E120")
+        self.assertEqual(sources.cover_cell(-74.0, 40.7), "N39W075")
+        self.assertEqual(sources.cover_cell(139.7, 35.6), "N33E138")
+
+    def test_several_extracts_of_osm(self):
+        """A city built from two extracts (New York across the Hudson) names both; one name, one file."""
+        definition = json.loads((ROOT / "cities" / "ny" / "city.json").read_text(encoding="utf-8")) if (ROOT / "cities" / "ny").exists() else None
+        if definition is None:
+            self.skipTest("no second-extract city in the tree yet")
+        c = city.City(ROOT / "cities" / "ny")
+        files = sources.osm_files(c)
+        self.assertEqual(len(files), 2)
+        self.assertEqual(sources.notes(c)["osm"] is None or isinstance(sources.notes(c)["osm"], list), True)
+
+
 if __name__ == "__main__":
     unittest.main()

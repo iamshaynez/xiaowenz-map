@@ -1,0 +1,228 @@
+{
+ "_comment": "一座城一份：范围、投影、要哪些原始数据，以及这座城自己的规矩（look）。管线和发布脚本都读它。再加一座城，就再建一个 cities/<id>/。",
+ "id": "dj",
+ "name": "东京",
+ "en": "Tokyo",
+ "subtitle": "23区",
+ "bounds": [
+  139.45,
+  35.48,
+  139.95,
+  35.81
+ ],
+ "epsg": 32654,
+ "origin": [
+  359000,
+  3927000
+ ],
+ "sources": {
+  "_comment": "bounds 是主城区的经纬度：西、南、东、北——东京 23 区全境加武蔵野・三鷹，南到羽田、北到荒川。epsg 是投影（UTM 54N，单位米，北朝上），origin 是这个世界坐标的原点。sources 是四样原始数据：OSM 用 Geofabrik 的关东包（东京、神奈川、埼玉、千葉等一都六县在一个包里）；楼高数据集 3D-GloBFP 的瓦片和下载地址（2487 号块：东经 138.75–140.0、北纬 35–36.25，主城区+外扩 3 公里整落在这一块里）；地形 FABDEM（布里斯托大学在 GLO-30 上去掉林与楼的裸地版——GLO-30 在这两城是含楼顶的表面模型，曼哈顿会读到 75–180 米的\"楼丘\"） 一度一块（主城区跨东经 140 度整线，要两块）；土地覆盖 ESA WorldCover 三度一块（N33E138 盖住 33–36 度北、138–141 度东的东京）。来源与许可见 docs/DATA-SOURCES.md。",
+  "osm": "https://download.geofabrik.de/asia/japan/kanto/kanto-latest.osm.pbf",
+  "buildings": {
+   "tile": [
+    "2487"
+   ],
+   "url": "https://figshare.com/articles/dataset/3D-GloBFP_the_first_global_three-dimensional_building_footprint_dataset_PART_grid_ID_2300-2599_/28906499",
+   "files": {
+    "2487": "https://ndownloader.figshare.com/files/54116900"
+   }
+  },
+  "dem": "N35_00_E139_00",
+  "landcover": "N33E138",
+  "demUrl": {
+   "N35_00_E139_00": "https://huggingface.co/buckets/links-ads/fabdem/resolve/tiles/N30E130-N40E140_FABDEM_V1-2/N35E139_FABDEM_V1-2.tif"
+  }
+ },
+ "look": {
+  "_comment": "这座城自己的规矩，画法上和别的城不一样的地方。drive：日本靠左行驶，车辆和停车都画在对向。eastAsia：寺庙神社按东亚样画（佛殿的大屋顶、朱柱），教堂在此城之外。houseStyle：historic 圈里低层房子的材质——这里是下町的灰泥墙黑瓦。rivers：名字里带这些词的水道用江水的土黄色（隅田川、荒川是含泥的大河），其余标成“河”的按运河的青绿画；东京湾、运河的水不在此列，按青绿画。water：报告里量面积的那片水。historic：老街区（下町），圈内低层房子按老样子画，village 为 true 的圈里一律矮——谷中、根津、千駄木的木造小楼，楼高数据在那儿不可信。modern：玻璃幕墙的商务区，圈内的高楼多按写字楼画。templeGrounds：寺社用地，OSM 只标了寺社、没标殿堂，圈内没有名字的轮廓按殿堂画。",
+  "drive": "left",
+  "eastAsia": true,
+  "rivers": [
+   "隅田",
+   "荒川",
+   "多摩川",
+   "中川",
+   "神田川",
+   "新河岸川",
+   "石神井川",
+   "綾瀬川"
+  ],
+  "water": {
+   "name": "東京湾",
+   "at": [
+    139.8,
+    35.6
+   ]
+  },
+  "historic": [
+   {
+    "at": [
+     139.7665,
+     35.7275
+    ],
+    "radius": 0.55,
+    "village": true,
+    "note": "谷中、根津、千駄木：下町的木造小楼"
+   },
+   {
+    "at": [
+     139.796,
+     35.716
+    ],
+    "radius": 0.4,
+    "village": true,
+    "note": "浅草：寺社地周边的老街"
+   },
+   {
+    "at": [
+     139.801,
+     35.6885
+    ],
+    "radius": 0.4,
+    "village": true,
+    "note": "深川、門前仲町：下町的长屋一带"
+   }
+  ],
+  "modern": [
+   {
+    "at": [
+     139.6995,
+     35.6915
+    ],
+    "radius": 0.8,
+    "note": "新宿"
+   },
+   {
+    "at": [
+     139.701,
+     35.658
+    ],
+    "radius": 0.55,
+    "note": "渋谷"
+   },
+   {
+    "at": [
+     139.727,
+     35.6625
+    ],
+    "radius": 0.55,
+    "note": "六本木、麻布十番"
+   },
+   {
+    "at": [
+     139.7645,
+     35.6815
+    ],
+    "radius": 0.55,
+    "note": "丸の内、大手町"
+   },
+   {
+    "at": [
+     139.7635,
+     35.6665
+    ],
+    "radius": 0.5,
+    "note": "汐留、新橋"
+   },
+   {
+    "at": [
+     139.7165,
+     35.7315
+    ],
+    "radius": 0.5,
+    "note": "池袋"
+   },
+   {
+    "at": [
+     139.7395,
+     35.6285
+    ],
+    "radius": 0.55,
+    "note": "品川"
+   },
+   {
+    "at": [
+     139.775,
+     35.6295
+    ],
+    "radius": 0.65,
+    "note": "お台場、豊洲湾岸"
+   },
+   {
+    "at": [
+     139.8215,
+     35.6545
+    ],
+    "radius": 0.5,
+    "note": "豊洲、東雲"
+   }
+  ],
+  "houseStyle": "japan",
+  "trees": {
+   "_comment": "这座城自己的树：街巷是樟（东京的街树有樟有银杏，按樟画），山手的林地是松与樱，神社的林子也是它们。",
+   "woods": [
+    "pine",
+    "pine",
+    "camphor",
+    "camphor",
+    "blossom"
+   ],
+   "lawns": [
+    "camphor",
+    "camphor",
+    "blossom",
+    "blossom",
+    "blossom",
+    "plane",
+    "pine"
+   ],
+   "streets": "camphor"
+  },
+  "templeGrounds": [
+   {
+    "at": [
+     139.7978,
+     35.7148
+    ],
+    "radius": 0.16,
+    "note": "浅草寺"
+   },
+   {
+    "at": [
+     139.7016,
+     35.6764
+    ],
+    "radius": 0.55,
+    "note": "明治神宫"
+   },
+   {
+    "at": [
+     139.7484,
+     35.6585
+    ],
+    "radius": 0.14,
+    "note": "增上寺"
+   },
+   {
+    "at": [
+     139.7673,
+     35.7018
+    ],
+    "radius": 0.09,
+    "note": "神田明神"
+   },
+   {
+    "at": [
+     139.7735,
+     35.7156
+    ],
+    "radius": 0.25,
+    "note": "宽永寺、上野公园"
+   }
+  ]
+ },
+ "tour": {
+  "_comment": "导览：沿着地标表第一组的地标依次飞过去。label 是按钮上的字。没有这一项就不出导览按钮。",
+  "label": "湾岸导览"
+ }
+}

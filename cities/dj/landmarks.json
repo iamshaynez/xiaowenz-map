@@ -1,0 +1,362 @@
+{
+ "_comment": "东京的地标：名字对着提取后的 osm.pkl 核过（pipeline/pixelcity/landmarks.py 按这里的 layer+name 在地图里查）。尺寸是真实的；只把轮廓留给地图的（皇居、都厅）不写 kit。",
+ "groups": [
+  "湾岸",
+  "下町",
+  "山手",
+  "现代"
+ ],
+ "landmarks": [
+  {
+   "title": "彩虹大桥",
+   "group": "湾岸",
+   "layer": "roads",
+   "name": "ノースルート",
+   "tag": [
+    "highway",
+    "footway"
+   ],
+   "kit": {
+    "model": "suspensionBridge",
+    "length": 1524,
+    "width": 28,
+    "towerH": 126,
+    "deckZ": 55,
+    "towerAt": 0.374,
+    "stone": false,
+    "cable": "white"
+   },
+   "clear": 18,
+   "view": {
+    "scale": 0.42
+   },
+   "note": "悬在东京湾上的一道白虹：五百七十米的斜拉吊索牵起两层桥面，上层是首都高速、下层载着开往台场的临海线。夜里九百多盏灯把桥染成彩虹。"
+  },
+  {
+   "title": "台场·自由女神像",
+   "group": "湾岸",
+   "layer": "places",
+   "name": "LOVE Sign",
+   "kit": {
+    "model": "liberty",
+    "height": 12.5,
+    "statue": 7.5
+   },
+   "clear": 40,
+   "view": {
+    "scale": 1.6
+   },
+   "note": "台场海滨立的自由女神像：巴黎的那尊借来一晚之后，日本自己铸了一座留在彩虹大桥的桥头，铜绿的眼睛望着湾岸的高楼。",
+   "tag": [
+    "tourism",
+    "artwork"
+   ]
+  },
+  {
+   "title": "筑地场外市场",
+   "group": "湾岸",
+   "layer": "land",
+   "name": "築地場外市場",
+   "view": {
+    "scale": 1.3
+   },
+   "note": "筑地的场外市场：市场搬去了丰洲，这里的大门口还留着清晨的玉子烧和海苔铺子，人也还是那么多。"
+  },
+  {
+   "title": "雷门",
+   "group": "下町",
+   "layer": "places",
+   "name": "雷門",
+   "kit": {
+    "model": "templeGate",
+    "width": 12,
+    "depth": 9.5,
+    "height": 9,
+    "roof": 6.5,
+    "lantern": 3.9
+   },
+   "clear": 16,
+   "view": {
+    "scale": 1.2
+   },
+   "note": "浅草寺的山门：八木质巨灯——「雷门」两字的大红灯笼三米九高，仲见世商店街从门下开始二百五十米直到宝藏门。"
+  },
+  {
+   "title": "五重塔",
+   "group": "下町",
+   "layer": "places",
+   "name": "五重塔",
+   "kit": {
+    "model": "pagoda",
+    "storeys": 5,
+    "width": 13,
+    "storeyHeight": 6.4,
+    "spire": 5
+   },
+   "clear": 14,
+   "view": {
+    "scale": 1.0
+   },
+   "note": "浅草寺的五重塔：五层方塔带塔尖，1973 年用钢筋复建，基坛下供着从地基里请出的佛舍利。"
+  },
+  {
+   "title": "浅草寺",
+   "group": "下町",
+   "layer": "land",
+   "name": "金龍山 浅草寺",
+   "tag": [
+    "tourism",
+    "attraction"
+   ],
+   "clear": 0,
+   "view": {
+    "scale": 0.6
+   },
+   "note": "东京最老的寺：雷门的大灯笼、仲见世的门面、五重塔和贴着金箔的本堂，一千四百年香火不断的下町之心。",
+   "parts": [
+    {
+     "title": "宝藏门",
+     "layer": "buildings",
+     "name": "宝蔵門",
+     "kit": {
+      "model": "templeGate",
+      "width": 21.7,
+      "depth": 15,
+      "height": 11,
+      "roof": 7
+     },
+     "clear": 22,
+     "tag": [
+      "building",
+      "gatehouse"
+     ]
+    },
+    {
+     "title": "浅草寺本堂",
+     "layer": "buildings",
+     "name": "本殿",
+     "kit": {
+      "model": "templeHall",
+      "length": 56,
+      "depth": 50,
+      "height": 14,
+      "rise": 12
+     },
+     "clear": 42,
+     "tag": [
+      "building",
+      "shrine"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "东京晴空塔",
+   "group": "下町",
+   "layer": "places",
+   "name": "東京スカイツリー",
+   "kit": {
+    "model": "latticeTower",
+    "height": 634,
+    "base": 68,
+    "legs": 280,
+    "decks": [
+     {
+      "z": 350,
+      "w": 40,
+      "h": 8
+     },
+     {
+      "z": 450,
+      "w": 15,
+      "h": 6
+     }
+    ],
+    "antenna": 105,
+    "bands": false
+   },
+   "clear": 130,
+   "view": {
+    "scale": 0.24
+   },
+   "note": "六百三十四米的电波塔，世界最高的自立式铁塔：三根脚从下町的街巷里长出来，越收越细，到三百五十米的展望台上望得见富士山。"
+  },
+  {
+   "title": "明治神宫",
+   "group": "山手",
+   "layer": "land",
+   "name": "明治神宮",
+   "tag": [
+    "tourism",
+    "attraction"
+   ],
+   "view": {
+    "scale": 0.5
+   },
+   "note": "明治天皇的 shrine：十二米高的大鸟居立在参道口，身后是十万棵捐种的树长成的一片森林——百年前这里还是荒地。",
+   "parts": []
+  },
+  {
+   "title": "大鸟居",
+   "group": "山手",
+   "layer": "buildings",
+   "name": "大鳥居",
+   "tag": [
+    "building",
+    "roof"
+   ],
+   "kit": {
+    "model": "torii",
+    "height": 12,
+    "span": 16.6,
+    "wood": "dark"
+   },
+   "clear": 14,
+   "view": {
+    "scale": 1.6
+   },
+   "note": "明治神宫的南参道大鸟居：十二米高、十六米六跨，台湾检木的旧木立了五十年，2000 年换成纪州的桧木。"
+  },
+  {
+   "title": "皇居·东御苑",
+   "group": "山手",
+   "layer": "places",
+   "name": "皇居",
+   "view": {
+    "scale": 0.55
+   },
+   "note": "江户城故地：石垣与堀围出天皇的家，东御苑的大门开着，本丸的草坪上只剩天守台——江户的天守烧掉之后就没有再建。"
+  },
+  {
+   "title": "增上寺",
+   "group": "山手",
+   "layer": "land",
+   "name": "増上寺",
+   "tag": [
+    "tourism",
+    "attraction"
+   ],
+   "view": {
+    "scale": 0.7
+   },
+   "note": "德川家的菩提寺：三解脱门是战后唯一剩下的江户建筑，大门背后就是东京塔——旧佛寺与新铁塔在同一张画面里。"
+  },
+  {
+   "title": "上野公园·宽永寺",
+   "group": "山手",
+   "layer": "land",
+   "name": "上野公園",
+   "view": {
+    "scale": 0.5
+   },
+   "note": "宽永寺的故地：樱并木从春天开到黑夜，美术馆和博物馆沿着不忍池排开，西乡隆盛的铜像在山下的入口。"
+  },
+  {
+   "title": "神田明神",
+   "group": "山手",
+   "layer": "land",
+   "name": "神田明神",
+   "tag": [
+    "tourism",
+    "attraction"
+   ],
+   "view": {
+    "scale": 1.4
+   },
+   "note": "江户的总镇守：神田祭两年一次抬着神舆穿过秋叶原的电门，江户人叫它天下祭。"
+  },
+  {
+   "title": "东京塔",
+   "group": "现代",
+   "layer": "places",
+   "name": "東京タワー",
+   "kit": {
+    "model": "latticeTower",
+    "height": 333,
+    "base": 80,
+    "legs": 125,
+    "decks": [
+     {
+      "z": 150,
+      "w": 58,
+      "h": 10
+     },
+     {
+      "z": 250,
+      "w": 16,
+      "h": 5
+     }
+    ],
+    "antenna": 30,
+    "bands": true
+   },
+   "clear": 120,
+   "view": {
+    "scale": 0.36
+   },
+   "note": "三百三十三米的铁塔，比埃菲尔高出十三米：国际橙与白漆的钢架一万八千片，是从战后的烧迹里立起来的电视塔。"
+  },
+  {
+   "title": "东京站·丸之内",
+   "group": "现代",
+   "layer": "buildings",
+   "name": "東京駅丸の内駅舎",
+   "kit": {
+    "model": "marunouchiStation",
+    "length": 335,
+    "depth": 20,
+    "height": 18.5,
+    "dome": 11
+   },
+   "clear": 90,
+   "view": {
+    "scale": 0.65,
+    "pitch": 0.9555
+   },
+   "note": "红砖的两层长楼，南北各一只八角穹顶：辰野金吾的 1914 年原貌，战火里烧剩外墙，2012 年才复原。站前是丸之内的写字楼城。",
+   "angle": -1.8065
+  },
+  {
+   "title": "新宿都厅",
+   "group": "现代",
+   "layer": "buildings",
+   "name": "東京都庁舎 第一本庁舎",
+   "view": {
+    "scale": 0.45
+   },
+   "note": "丹下健三的双塔都厅：二百四十三米的楼上 45 层有免费展望台，哥特式分身立在 Shinjuku 的天际线正中。"
+  },
+  {
+   "title": "涩谷",
+   "group": "现代",
+   "layer": "places",
+   "name": "渋谷駅の歩道橋から見た渋谷交差点",
+   "view": {
+    "scale": 0.7
+   },
+   "note": "一次绿灯三千人过街的十字路口：忠犬八公的铜像在站口等着，四周的巨屏从哈奇忠的照片换成整面楼的广告。",
+   "tag": [
+    "tourism",
+    "viewpoint"
+   ]
+  },
+  {
+   "title": "秋叶原",
+   "group": "现代",
+   "layer": "places",
+   "name": "秋葉原",
+   "tag": [
+    "highway",
+    "primary"
+   ],
+   "view": {
+    "scale": 0.5,
+    "offset": [
+     300,
+     0
+    ]
+   },
+   "note": "电器街：从战后黑市的真空管到今天的动漫楼，店招把中央通路的两侧挤成一道电光的峡谷。"
+  }
+ ]
+}

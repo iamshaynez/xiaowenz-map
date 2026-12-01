@@ -106,6 +106,7 @@ export class Walk {
     this.carLook = { yaw: 0, pitch: 0.24 };   // at the wheel, how far the dragged view strays from the car's own; it eases home when let go
     this.lookHeld = 0;             // how many fingers (or a held mouse) are looking around right now
     this.coarse = matchMedia('(pointer: coarse)').matches;   // a phone or a tablet: the words and the sizes say so
+    this.leftHand = false;         // 哪一侧行车：上车停在、下车走出路的哪一侧（城市清单里的 drive）
     this.speedScale = 1;           // what the +/− keys multiply the pace by, 0.5..6
     // the cameras: camDist is the walking boom the user chose, carCam the driving one; camNow is where the
     // spring arm actually is this frame. A phone sits nearer its player: the screen is small, the far view
@@ -433,11 +434,11 @@ export class Walk {
   // ---- driving ----------------------------------------------------------------------------------------------
 
   // take the car that stands nearest: it waits at the kerb of a road at your own height (a deck passing
-  // overhead is not "near"), parked in the right-hand lane
+  // overhead is not "near"), parked in the lane of the side the city drives on
   enterCar() {
     const near = this.world.roadsNear(this.player.x, this.player.y, 60, [5, 6, 7, 8, 9, 10], null, this.player.z);
     if (!near) { this.hud('附近没有能上的路'); return false; }
-    const lane = Math.min(2.6, near.line.width * 0.22);
+    const lane = Math.min(2.6, near.line.width * 0.22) * (this.leftHand ? -1 : 1);
     let cx = near.x + near.ty * lane, cy = near.y - near.tx * lane;
     if (this.world.solidAt(cx, cy)) { cx = near.x; cy = near.y; }   // 窄巷的栅格吃掉半条路：退回中线
     this.car = { x: cx, y: cy, z: near.z,
@@ -458,8 +459,9 @@ export class Walk {
   exitCar() {
     if (!this.driving) return;
     const hx = Math.cos(this.car.heading), hy = Math.sin(this.car.heading);
-    let x = this.car.x + hy * 3, y = this.car.y - hx * 3;   // out of the door, to the right of the way
-    if (this.world.solidAt(x, y)) { x = this.car.x - hy * 3; y = this.car.y + hx * 3; }
+    const out = 3 * (this.leftHand ? -1 : 1);
+    let x = this.car.x + hy * out, y = this.car.y - hx * out;   // out of the door, to the kerb side of the way
+    if (this.world.solidAt(x, y)) { x = this.car.x - hy * out; y = this.car.y + hx * out; }
     if (this.world.solidAt(x, y)) { x = this.car.x; y = this.car.y; }
     this.player.x = x; this.player.y = y;
     // 下车站在车边上：桥上下的车人留在桥上——人带着车的高度，脚下那条线接住他，不会一步跨出桥沿

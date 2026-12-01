@@ -9,6 +9,7 @@ Usage: python -m pixelcity.osm_extract <city> [file.osm.pbf]
 import pickle
 import sys
 import time
+from pathlib import Path
 
 import numpy
 import osmium
@@ -18,7 +19,7 @@ from shapely.ops import nearest_points
 
 from . import brands
 from .city import of
-from .sources import ensure, osm_file
+from .sources import ensure, osm_files
 
 # --- what is kept, by layer -----------------------------------------------------------------------
 # Tags worth carrying along for every kind of object.
@@ -365,15 +366,40 @@ class Extractor(osmium.SimpleHandler):
 
 
 def extract(city, path, log=print):
-    """-> Layers: everything the city needs from the extract at `path`, in the city's world metres."""
+    """-> Layers: everything the city needs from the extract at `path` — one file, or a list of them where the
+    region reaches across an extract's border and the city is built from two. Several extracts are first merged
+    into one file (data/work/<city>/osm-merged.osm.pbf, kept for the later steps): an extract's border is a state
+    line, and the water that crosses it (New York Bay's multipolygon, whose member ways lie in both states'
+    files) only assembles when the pieces are read together. -> in the city's world metres."""
+    paths = [path] if isinstance(path, (str, Path)) else [Path(one) for one in path]
     t0 = time.time()
+    if len(paths) == 1:
+        source = paths[0]
+    else:
+        source = city.work / "osm-merged.osm.pbf"
+        if not source.exists() or source.stat().st_size < 1 << 20:      # 空壳（半途崩掉的）视同没有
+            source.unlink(missing_ok=True)
+            log(f"merging {len(paths)} extracts -> {source.name}")
+            reader = osmium.MergeInputReader()
+            for p in paths:
+                reader.add_file(str(p))
+            writer = osmium.io.Writer(str(source))
+            try:
+                reader.apply_to_reader(osmium.io.Reader(str(paths[0])), writer)
+            except BaseException:
+                writer.close()
+                source.unlink(missing_ok=True)
+                raise
+            writer.close()
+        log(f"the merged extract is there ({source.stat().st_size / 1e6:.0f} MB)")
     ex = Extractor(city)
     # the area manager needs every node location; flex_mem keeps them in memory
-    ex.apply_file(str(path), idx="flex_mem")
+    ex.apply_file(str(source), idx="flex_mem")
     dedup_brands(ex.layers)
-    ex.layers.meta = {"source": str(path), "seconds": round(time.time() - t0, 1), "seen": ex.seen, "dropped": ex.dropped}
-    log(f"read in {ex.layers.meta['seconds']} s: {ex.seen}, dropped {ex.dropped}; {len(ex.layers.brands)} brand shops")
-    return ex.layers
+    layers = ex.layers
+    layers.meta = {"sources": [str(p) for p in paths], "seconds": round(time.time() - t0, 1), "seen": ex.seen, "dropped": ex.dropped}
+    log(f"read {len(paths)} extract(s) in {layers.meta['seconds']} s: {ex.seen}, dropped {ex.dropped}; {len(layers.brands)} brand shops")
+    return layers
 
 
 def dedup_brands(layers):
@@ -391,7 +417,7 @@ def dedup_brands(layers):
 if __name__ == "__main__":
     c = of(sys.argv)
     ensure(c)
-    src = sys.argv[2] if len(sys.argv) > 2 else osm_file(c)
+    src = sys.argv[2] if len(sys.argv) > 2 else osm_files(c)
     c.work.mkdir(parents=True, exist_ok=True)
     layers = extract(c, src)
     out = c.work / "osm.pkl"

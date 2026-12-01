@@ -50,8 +50,14 @@ COMMERCIAL_USES = {"shop", "office", "hotel"}
 #   tea       the tea hills: the satellite land-cover map reads the terraces of tea bushes as trees. There the
 #             "trees" are drawn as tea, and few real trees are put among them.
 #   modern    glass and steel clusters: OFFICE is preferred for tall buildings inside
+# the city's look also says two things of the whole city:
+#   eastAsia    whether the city's temples and shrines are East Asian ones (a hall under one great roof). In a
+#               city of the west a church is a public building of stone; the spire is the page's to build.
+#   houseStyle  what the low houses of the historic quarters are made of: "jiangnan" (white walls, dark tiles),
+#               "japan" (the plaster and dark tiles of a shitamachi), "brownstone" (the brick rowhouses of New York).
 VILLAGE_LEVELS = 3          # no house in a village has more storeys, unless OSM itself says so
 TRUSTED_SOURCES = ("osm:height", "osm:levels")
+WESTERN_WORSHIP = {"church", "cathedral", "mosque", "religious"}   # not a hall under a great roof in the west
 
 
 def circles(city, kind):
@@ -166,6 +172,9 @@ def classify(city, buildings, terrain, terrain_info, landmarks=None, land=None, 
     capped = 0
     halls = 0
     pitched = 0
+    east_asia = city.look.get("eastAsia", True)
+    house = city.look.get("houseStyle", "jiangnan")
+    temple_kinds = TEMPLE_BUILDINGS if east_asia else TEMPLE_BUILDINGS - WESTERN_WORSHIP
     for n, b in enumerate(buildings):
         tags, seed = b["tags"], n % 251
         kind = tags.get("building", "yes")
@@ -173,9 +182,12 @@ def classify(city, buildings, terrain, terrain_info, landmarks=None, land=None, 
         amenity, use = tags.get("amenity"), tags.get("shop") or tags.get("office")
         levels = b.get("levels")
         metres = b.get("height")
-        if kind in TEMPLE_BUILDINGS or amenity == "place_of_worship" or tags.get("religion") or tags.get("historic") in TEMPLE_BUILDINGS or name.endswith(HALL_NAMES) \
+        if kind in temple_kinds or (east_asia and (amenity == "place_of_worship" or tags.get("religion") or tags.get("historic") in TEMPLE_BUILDINGS)) \
+                or name.endswith(HALL_NAMES) \
                 or (grounds[n] and kind not in NOT_HALLS and not (amenity or use) and not name):
             archetype = TEMPLE
+        elif not east_asia and (amenity == "place_of_worship" or tags.get("religion") or kind in WESTERN_WORSHIP):
+            archetype = PUBLIC        # a church of the west: stone, and the spire is drawn by the page
         elif kind in STATION_BUILDINGS or amenity in ("bus_station", "ferry_terminal"):
             archetype = STATION
         elif kind in SHED_BUILDINGS and not (levels and levels >= 2):
@@ -314,13 +326,23 @@ PUBLIC_WALLS = ["stone_pale", "plaster_white", "plaster_cream", "glass_grey", "b
 JIANGNAN_WALLS = ["whitewash", "whitewash", "whitewash_aged", "plaster_grey"]
 ROOFS_GREY = ["tile_grey", "tile_slate", "tile_dark"]
 TANK_RED = ["tile_red", "tile_brown"]
+# the low houses of the historic quarters, by the city's look ("houseStyle"): the white walls and dark
+# tiles of Jiangnan; the plaster and near-black tiles of a shitamachi; the brick of a New York rowhouse
+HOUSE_STYLES = {
+    "jiangnan":   {"walls": JIANGNAN_WALLS, "roofs": ROOFS_GREY},
+    "japan":      {"walls": ["plaster_grey", "plaster_cream", "plaster_beige", "concrete_grey", "wood_dark"], "roofs": ["tile_dark", "tile_dark", "tile_slate", "tile_grey"]},
+    "brownstone": {"walls": ["brick_red", "brick_brown", "brown_brick", "plaster_cream", "concrete_grey"], "roofs": ["roof_flat_grey", "tile_grey"]},
+}
 
 
-def _materials(archetype, levels, area, historic, modern, seed, tags):
+def _materials(archetype, levels, area, historic, modern, seed, tags, house="jiangnan"):
     """-> (roof type, wall colour, roof colour, accent colours)."""
     pick = lambda options: options[seed % len(options)]
     if archetype == JIANGNAN:
-        return ROOF_HIP if seed % 3 == 0 else ROOF_GABLE, pick(JIANGNAN_WALLS), pick(ROOFS_GREY), {"trim": "wood_dark", "door": "wood_dark"}
+        style = HOUSE_STYLES[house]
+        if house == "brownstone":
+            return ROOF_FLAT if seed % 3 else ROOF_GABLE, pick(style["walls"]), pick(style["roofs"]), {"trim": "concrete_grey", "door": "wood_dark"}
+        return ROOF_HIP if seed % 3 == 0 else ROOF_GABLE, pick(style["walls"]), pick(style["roofs"]), {"trim": "wood_dark", "door": "wood_dark"}
     if archetype == FARMHOUSE:
         return (ROOF_GABLE if seed % 5 == 0 else ROOF_FLAT), pick(VILLAGE_WALLS), pick(ROOFS_GREY + ["concrete_grey"]), {"trim": "concrete_grey", "door": "wood_dark"}
     if archetype == WALKUP:

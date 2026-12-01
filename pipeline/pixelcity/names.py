@@ -187,6 +187,8 @@ def running(tags):
 def water_label(tags, name):
     if name.endswith("江"):
         return "江"
+    if name.endswith("川"):                      # a river of Japan: the Sumida, the Arakawa
+        return "川"
     kind = tags.get("water") or tags.get("waterway") or tags.get("natural") or tags.get("landuse")
     return WATER_KIND.get(kind, "水域")
 

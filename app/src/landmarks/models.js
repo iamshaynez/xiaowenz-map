@@ -1100,3 +1100,267 @@ export function statueFigure(c, { height = 6.5 }) {
   k.box(white, 0, 0, 2.2 + f * 0.70 + 0.35, 0.75, 0.75, 0.4);                  // the head
   return k;
 }
+
+// ---- 东京与纽约（2026-12）-----------------------------------------------------------------------------------
+
+// A tower of truss, after the manner of Tokyo Tower and the Skytree: four legs of orange-and-white
+// (or all white) lattice that lean in as they rise, a cabin over each of the `decks`, and an antenna
+// on top. The real heights are the towers' own; the lattice is by manner — posts that step in segment
+// by segment, and braces across them.
+export function latticeTower(c, { height = 333, base = 80, legs = 125, decks = [{ z: 150, w: 58, h: 10 }, { z: 250, w: 16, h: 5 }], antenna = 30, bands = true }) {
+  const k = new Kit();
+  const a = k.part(c.orange, c.orange), b = k.part(c.white, c.white), cabin = k.part(c.white, c.white, 5), dark = k.part(c.dark, c.dark, 5), metal = k.part(c.metal, c.metal);
+  const band = i => (bands && i % 3 === 2) ? a : b;                   // the paint: white with bands of orange
+  const foot = base / 2;
+  const radius = z => foot * Math.max(0.16, 1 - Math.pow(z / legs, 1.35) * 0.9);   // the legs' square half width
+  const segs = 13;
+  for (let i = 0; i < segs; i++) {
+    const z0 = legs * i / segs, z1 = legs * (i + 1) / segs, r0 = radius(z0), r1 = radius(z1);
+    for (const sx of [-1, 1]) for (const sy of [-1, 1])                // the four posts, stepping inwards
+      k.box(band(i), sx * (r0 + r1) / 2, sy * (r0 + r1) / 2, z0, 1.7, 1.7, z1 - z0);
+    for (const side of [-1, 1]) {                                      // braces across, both ways
+      const r = Math.max(r0, r1);
+      k.box(band(i), 0, side * (r0 + r1) / 2, z1 - 0.5, r * 2, 0.9, 0.9);
+      k.box(band(i), side * (r0 + r1) / 2, 0, z1 - 0.5, 0.9, r * 2, 0.9);
+    }
+  }
+  for (const [n, { z, w, h }] of decks.entries()) {                    // the cabins: a dark band between two slabs
+    k.box(cabin, 0, 0, z - 1.2, w, w, 1.2);
+    k.box(dark, 0, 0, z, w * 0.92, w * 0.92, h);
+    k.box(cabin, 0, 0, z + h, w * 0.98, w * 0.98, 1.4);
+    k.box(dark, 0, 0, z + h + 1.4, w * 0.8, w * 0.8, 0.8);             // the viewing floor set back
+  }
+  const top = Math.max(decks[decks.length - 1].z + decks[decks.length - 1].h + 2.2, legs);
+  k.prism(band(3), 0, 0, top, top + (height - antenna - top) * 0.9, 2.2, 4); // the upper shaft
+  k.prism(metal, 0, 0, height - antenna, height, 0.8, 6);                    // the antenna
+  k.cap(metal, 0, 0, height, 0.8, 6);
+  return k;
+}
+
+// A suspension bridge along the map's x axis: a deck on two towers, the main cables sagging between the
+// tower tops and anchoring at the banks, hangers every eight metres. The towers are stone with open
+// doorways (the Brooklyn Bridge's gothic arches) or steel; the deck is the roadway's width.
+export function suspensionBridge(c, { length = 1050, width = 24, towerH = 84, deckZ = 39, towerAt = 0.46, stone = true, cable = 'dark' }) {
+  const k = new Kit();
+  const masonry = k.part(c.stone, c.stone), wire = k.part(cable === 'dark' ? c.dark : c.white, c.dark), deckPart = k.part(c.deck, c.steel), rail = k.part(c.steel, c.steel);
+  const half = width / 2, a = length * towerAt / 2;                    // the towers' half distance
+  k.box(deckPart, 0, 0, deckZ, length, width, 1.6);                    // the roadway
+  for (const side of [-1, 1]) {                                        // the stiffening truss below, and the handrails
+    const y = side * (half - 0.4);
+    k.box(rail, 0, side * half, deckZ + 1.6, length, 0.5, 1.2);
+    for (let x = -length / 2 + 10; x < length / 2; x += 10) k.box(rail, x, y, deckZ - 1.3, 0.8, 0.8, 1.3);
+  }
+  const sag = at => {                                                  // the cable's height over the deck at x
+    const t = Math.abs(at) / a;
+    if (t <= 1) return towerH - (towerH - deckZ - 1.8) * (1 - t * t);  // a parabola between the tower tops
+    const u = (t - 1) / (length / 2 / a - 1);
+    return towerH - u * u * (towerH - deckZ + 2.2);                    // and the anchor's slope beyond
+  };
+  const steps = 44;
+  for (const side of [-1, 1]) {
+    const y = side * (half - 1.1);
+    for (let i = 0; i < steps; i++) {                                  // the main cable, band by band
+      const x0 = (i / steps - 0.5) * length, x1 = ((i + 1) / steps - 0.5) * length;
+      const c0 = sag(x0), c1 = sag(x1);
+      k.quad(wire, [[x0, y, c0], [x1, y, c1], [x1, y, c1 + 0.7], [x0, y, c0 + 0.7]], 0, side);
+      const xm = (x0 + x1) / 2;                                        // a hanger every so often, cable to deck
+      if (sag(xm) > deckZ + 2.4 && i % 4 === 1) k.quad(wire, [[xm - 0.25, y, deckZ + 1.8], [xm + 0.25, y, deckZ + 1.8], [xm + 0.25, y, sag(xm)], [xm - 0.25, y, sag(xm)]], 0, side);
+    }
+  }
+  for (const side of [-1, 1]) {                                        // the towers
+    const x = side * a, w = stone ? 20 : 16, d = stone ? 24 : 18;
+    if (stone) {
+      // two stone piers with an open doorway between them, a lintel over the pair, and a small cap
+      const pier = (w - 5.4) / 2;
+      for (const face of [-1, 1]) k.box(masonry, x, face * (d / 2 - pier / 2), -1, w, pier, towerH + 1);
+      k.box(masonry, x, 0, -1, w, d, towerH * 0.22);                     // the sill below the doorways
+      k.box(masonry, x, 0, towerH * 0.52, w, d, towerH * 0.48);          // the lintel band over them
+      for (const face of [-1, 1]) k.box(masonry, x, face * (d / 2 - 1.5), towerH + 1, w + 2, 3, 1.6);   // the caps
+    } else {
+      k.box(cable === 'dark' ? rail : wire, x, 0, -1, w, d, towerH + 1.4);
+      for (const face of [-1, 1]) k.box(masonry, x, face * (d / 2 - 1.4), towerH + 1.4, w + 1.6, 2.8, 1.2);
+      for (const [zz, hh] of [[towerH * 0.3, 0.8], [towerH * 0.62, 0.8]]) k.box(masonry, x, 0, zz, w + 0.8, d + 0.8, hh);   // the steel towers' cross bracing
+    }
+  }
+  return k;
+}
+
+// A torii: two round posts that lean a little towards each other, a top beam with its ends rising past
+// them (the kasagi), a second beam under it (the shimaki), and a tie lower down (the nuki).
+export function torii(c, { height = 12, span = 16.6, wood = 'dark' }) {
+  const k = new Kit();
+  const post = k.part(wood === 'red' ? c.red : c.wood, c.wood), tie = k.part(wood === 'red' ? c.red : c.wood, c.wood);
+  const lean = 0.09;
+  for (const side of [-1, 1]) {
+    const x = side * span / 2, topX = x * (1 - lean * 2);
+    for (let i = 0; i < 5; i++) {                                      // the post, leaning in step by step
+      const z0 = height * i / 5, z1 = height * (i + 1) / 5;
+      const x0 = x * (1 - lean * i / 2), x1 = x * (1 - lean * (i + 1) / 2);
+      k.box(post, (x0 + x1) / 2, 0, z0, z1 === height ? 1.7 : Math.hypot(x1 - x0, z1 - z0) * 0.34, 1.7, z1 - z0 + (i === 4 ? 0.2 : 0));
+    }
+    k.prism(post, topX, 0, height, height + 0.7, 0.95, 6);             // the post's cap
+  }
+  const topX = span / 2 * (1 - lean * 2);
+  k.box(tie, 0, 0, height + 0.7, span + 4.4, 2.4, 1.5);                // the kasagi, past the posts at both ends
+  k.box(tie, 0, 0, height + 2.2, span + 1.6, 2.0, 1.1);                // the shimaki
+  k.box(tie, 0, 0, height - 2.6, span - 1.4, 1.4, 1.4);                // the nuki, through the posts
+  k.box(tie, 0, 0, height - 1.2, 1.0, 1.2, 1.2);                       // the little strut between beam and tie
+  return k;
+}
+
+// A gate of a temple or a shrine: two columns under one great tiled roof whose eaves fly out past them,
+// and — where `lantern` — a big red paper lantern hanging in the opening (the Thunder Gate of Asakusa).
+export function templeGate(c, { width = 12, depth = 9, height = 6, roof = 4.4, lantern = 0, wood = 'red' }) {
+  const k = new Kit();
+  const wall = k.part(wood === 'red' ? c.red : c.wood, c.tile, 8), tiles = k.part(c.tile, c.tile), red = k.part(c.red, c.red), dark = k.part(c.dark, c.dark);
+  const hw = width / 2;
+  for (const side of [-1, 1]) k.prism(wall, side * hw * 0.78, 0, 0, height, 1.15, 4);     // the columns
+  k.box(wall, 0, 0, 0, width, depth, height * 0.72);                                      // the low side walls
+  k.ring(tiles, 0, 0, Math.max(width, depth) * 0.30, height + roof, Math.max(width, depth) * 0.92, height, 4, Math.PI / 4);   // the great roof
+  k.ring(tiles, 0, 0, 0, height + roof + Math.max(width, depth) * 0.28, Math.max(width, depth) * 0.30, height + roof, 4, Math.PI / 4);
+  if (lantern) {
+    ball(k, red, 0, 0, height - lantern * 0.42, lantern * 0.5, 4, 12);                    // the big lantern
+    k.box(dark, 0, 0, height + 0.2, 0.35, 0.35, lantern * 0.35);                          // hanging from the tie beam
+    k.cap(red, 0, 0, height - lantern * 0.42 + lantern * 0.5, lantern * 0.3, 8);
+    k.cap(dark, 0, 0, height - lantern * 0.42 - lantern * 0.5, lantern * 0.3, 8);         // the cap and its base
+  }
+  return k;
+}
+
+// The main hall of a temple: a wide hall whose great hipped roof sweeps out past the walls, with the
+// red columns and lattice the buildings' shader draws for archetype 8. Asakusa's Hondo, Zojoji's Daiden.
+export function templeHall(c, { length = 60, depth = 50, height = 14, rise = 12, eave = 0.36 }) {
+  const k = new Kit();
+  const wall = k.part(c.red, c.tile, 8), tiles = k.part(c.tile, c.tile), stone = k.part(c.stone, c.stone);
+  k.box(stone, 0, 0, 0, length * 1.06, depth * 1.06, 1.4);                               // the podium
+  k.box(wall, 0, 0, 1.4, length, depth, height);
+  const out = Math.min(length, depth) * eave;                                            // the eave: the roof at two pitches
+  k.hipRoof(tiles, 0, 0, height, length + out * 2, depth + out * 2, rise * 0.34, true);  // first out and shallow
+  k.hipRoof(tiles, 0, 0, height + rise * 0.34, length * 0.78, depth * 0.72, rise * 0.66, true);
+  return k;
+}
+
+// Tokyo Station's Marunouchi range: a long red-brick hall of two storeys with an attic, an octagonal
+// dome over each end pavilion, and the big middle entrance with its gable. The 335 m and 20 m the
+// building is; the domes are 11 m over the top.
+export function marunouchiStation(c, { length = 335, depth = 20, height = 18.5, dome = 11 }) {
+  const k = new Kit();
+  const brick = k.part(c.brick, c.brick, 2), cream = k.part(c.cream, c.cream, 4), slate = k.part(c.slate, c.slate), white = k.part(c.white, c.white, 4), metal = k.part(c.metal, c.metal);
+  k.box(brick, 0, 0, 0, length, depth, height);                                          // the brick range
+  k.box(cream, 0, 0, height, length * 0.985, depth * 0.94, 2.2);                         // the attic band
+  for (const side of [-1, 1]) {
+    const x = side * (length / 2 - dome);
+    k.prism(brick, x, 0, 0, height + 1.5, dome * 0.86, 8, Math.PI / 8);                  // the end pavilion, square to the range
+    ball(k, slate, x, 0, height + 1.5 + dome * 0.30, dome * 0.62, 4, 12);                // the octagonal dome
+    k.prism(metal, x, 0, height + 1.5 + dome * 0.92, height + 1.5 + dome * 0.92 + 4.5, 0.3, 6);
+  }
+  k.box(brick, 0, 0, 0, length * 0.12, depth * 1.22, height + 3.4);                      // the middle risalit
+  k.hipRoof(slate, 0, 0, height + 3.4, length * 0.13, depth * 1.22, 3.2, false);         // its gable
+  k.box(white, 0, 0, 0, length * 0.05, depth * 1.28, height + 1.2);                      // the entrance stone
+  return k;
+}
+
+// The Chrysler Building: a dark-brick shaft set back tier by tier, and the crown — seven arcs of
+// triangles rising inwards — under the needle. The 319 m and 62 m the crown is the building's own.
+export function chrysler(c, { height = 319, width = 36, crown = 62, tiers = 4 }) {
+  const k = new Kit();
+  const brick = k.part(c.dark, c.dark, 2), white = k.part(c.cream, c.cream, 2), metal = k.part(c.metal, c.metal), silver = k.part(c.silver, c.silver);
+  k.box(brick, 0, 0, 0, width * 2.1, width * 2.1, 4);                                    // the street block's podium
+  const shaft = height - crown;
+  let w = width, z = 4;
+  for (let i = 0; i < tiers; i++) {                                                      // the setbacks
+    const rise = shaft * 0.62 / tiers;
+    k.prism(brick, 0, 0, z, z + rise, w / 2, 4);
+    k.box(white, 0, 0, z + rise, w * 1.06, w * 1.06, 1.6);                               // each set back by a white band
+    z += rise + 1.6;
+    w *= 0.86;
+  }
+  const rise = shaft - z;
+  k.prism(brick, 0, 0, z, z + rise, w / 2, 4);
+  z += rise;
+  const arcs = 6;                                                                        // the crown: arcs of triangles
+  for (let i = 0; i < arcs; i++) {
+    const r = w / 2 * (1 - i / arcs), next = w / 2 * (1 - (i + 1) / arcs);
+    k.ring(silver, 0, 0, next * 0.9, z + crown * (i + 1) / arcs, r, z + crown * i / arcs, 4);
+  }
+  k.prism(metal, 0, 0, z + crown * 0.75, height, 0.6, 6);                                // the needle
+  k.cap(metal, 0, 0, height, 0.6, 6);
+  return k;
+}
+
+// One World Trade Center: a glass shaft whose square base climbs as a taper to a square top, the
+// chamfered corners letting the walls twist a quarter turn on the way, and the 124 m antenna over it.
+export function oneWtc(c, { height = 541, width = 64, roof = 417 }) {
+  const k = new Kit();
+  const glass = k.part(c.glass, c.glass, 5), dark = k.part(c.dark, c.glass, 5), metal = k.part(c.metal, c.metal), stone = k.part(c.concrete, c.concrete);
+  k.box(stone, 0, 0, 0, width * 1.35, width * 1.35, 6);                                  // the low podium of the site
+  const segs = 8, climb = roof - 6;
+  for (let i = 0; i < segs; i++) {                                                       // the taper, in square steps
+    const z0 = 6 + climb * i / segs, z1 = 6 + climb * (i + 1) / segs;
+    const w = width * (1 - 0.36 * i / segs), next = width * (1 - 0.36 * (i + 1) / segs);
+    k.prism(glass, 0, 0, z0, z1, (w + next) / 4, 4, Math.PI / 4);
+  }
+  const top = width * (1 - 0.36);
+  k.box(dark, 0, 0, roof, top * 0.72, top * 0.72, 14);                                   // the parapet's ring and the spire's base
+  k.prism(metal, 0, 0, roof + 14, height, 1.1, 6);
+  k.cap(metal, 0, 0, height, 1.1, 6);
+  return k;
+}
+
+// The Flatiron Building: a wedge of limestone over brick, the two long sides converging to the narrow
+// north end, with the arched bands the big windows make. The 94 m, 30 m and 2 m the building is.
+export function wedgeBuilding(c, { length = 94, width = 30, tip = 2.2, height = 80, ground = 6 }) {
+  const k = new Kit();
+  const brick = k.part(c.brick, c.brick, 2), cream = k.part(c.cream, c.cream, 4), dark = k.part(c.dark, c.cream, 5), roofP = k.part(c.roof, c.concrete);
+  const pts = [[-length / 2, -width / 2], [length / 2, -tip / 2], [length / 2, tip / 2], [-length / 2, width / 2]];
+  const face = (part, z0, z1) => {
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, ml = Math.hypot(mx, my) || 1;
+      k.quad(part, [[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]], mx / ml, my / ml);
+    }
+    k.quad(part, pts.map((p, i) => { const a = p, b = pts[(i + 1) % pts.length]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z1]; }), 0, 0);   // a band line
+    k.tri(part, [pts[1][0], 0, z1], [pts[1][0], pts[1][1], z1], [pts[2][0], pts[2][1], z1], 0, 0);
+    k.quad(part, [[pts[0][0], pts[0][1], z1], [pts[3][0], pts[3][1], z1], [pts[2][0], pts[2][1], z1], [pts[1][0], pts[1][1], z1]], 0, 0);
+  };
+  face(brick, 0, ground);
+  for (let z = ground; z < height; z += 8) face(z === ground ? brick : cream, z, Math.min(z + 8, height));   // the arched bands, floor by floor
+  k.quad(roofP, [[pts[0][0], pts[0][1], height], [pts[1][0], pts[1][1], height], [pts[2][0], pts[2][1], height], [pts[3][0], pts[3][1], height]], 0, 0);
+  return k;
+}
+
+// The Statue of Liberty: a star of eleven points for the fort under it, the stone pedestal, and the
+// copper figure — the robe falling straight down, the right arm up with its torch, the crown's rays.
+// The 93 m from the ground to the torch, the 46 m figure, are the statue's own.
+export function liberty(c, { height = 93, statue = 44, stars = 11 }) {
+  const k = new Kit();
+  const stone = k.part(c.stone, c.stone, 4), copper = k.part(c.copper, c.copper, 4), flame = k.part(c.gold, c.gold), dark = k.part(c.dark, c.dark);
+  const starR = 40, inner = 22;
+  for (let i = 0; i < stars; i++) {                                                      // Fort Wood: a star of stone
+    const a0 = 2 * Math.PI * (i - 0.5) / stars, a1 = 2 * Math.PI * (i + 0.5) / stars, am = 2 * Math.PI * i / stars;
+    const r0 = i % 2 ? inner : starR, r1 = i % 2 ? starR : inner;
+    k.box(stone, Math.cos(am) * (r0 + r1) / 2, Math.sin(am) * (r0 + r1) / 2, 0, Math.hypot(Math.cos(a1) * r1 - Math.cos(a0) * r0, Math.sin(a1) * r1 - Math.sin(a0) * r0), 14, 4);
+  }
+  k.box(stone, 0, 0, 4, 30, 30, 20);                                                     // the pedestal
+  k.box(stone, 0, 0, 24, 22, 22, 21);                                                    // the upper pedestal
+  const foot = 45;
+  k.prism(copper, 0, 0, foot, foot + statue * 0.42, 7.2, 6);                             // the robe, wide at the hem
+  k.prism(copper, 0, 0, foot + statue * 0.42, foot + statue * 0.72, 5.4, 6);
+  k.prism(copper, 0, 0, foot + statue * 0.72, foot + statue * 0.80, 3.2, 6);             // the shoulders
+  k.prism(copper, 0, 0, foot + statue * 0.80, foot + statue * 0.88, 1.9, 6);             // the head
+  for (let i = 0; i < 7; i++) {                                                          // the crown's seven rays
+    const a = Math.PI * (i - 3) / 7;
+    k.box(copper, Math.sin(a) * 2.6, 0, foot + statue * 0.88, 0.5, 0.5, 2.2);
+    k.quad(dark, [[Math.sin(a) * 2.6, -0.25, foot + statue * 0.88 + 2.2], [Math.sin(a) * 2.6 + 0.5, -0.25, foot + statue * 0.88 + 2.2], [Math.sin(a) * 3.6, -0.25, foot + statue * 0.88 + 2.9], [Math.sin(a) * 3.6 - 0.5, -0.25, foot + statue * 0.88 + 2.9]], 0, -1);
+  }
+  for (let i = 0; i < 4; i++) {                                                          // the raised right arm, in steps
+    const t0 = i / 4, t1 = (i + 1) / 4;
+    const x0 = Math.sin(t0 * Math.PI / 4) * 7.5, z0 = foot + statue * (0.62 + 0.30 * t0);
+    const x1 = Math.sin(t1 * Math.PI / 4) * 7.5, z1 = foot + statue * (0.62 + 0.30 * t1);
+    k.box(copper, (x0 + x1) / 2 + 2.2, 0, z0, 1.7, Math.hypot(x1 - x0, z1 - z0) * 0.24 + 1.7, z1 - z0 + 0.4);
+  }
+  k.prism(copper, 9.4, 0, foot + statue * 0.955, foot + statue * 1.0, 1.6, 6);           // the hand and its handle
+  ball(k, flame, 9.4, 0, foot + statue + 1.9, 2.1, 4, 10);                               // the flame, gilded
+  k.box(copper, -4.6, 0, foot + statue * 0.44, 3.4, 2.2, 7.4);                           // the tablet in the left arm
+  return k;
+}

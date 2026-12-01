@@ -91,13 +91,32 @@ def _rows_along(line, spacing, jitter, rng):
     return points, direction / (numpy.hypot(direction[:, 0], direction[:, 1])[:, None] + 1e-9)
 
 
-def generate(ground_data, buildings, height, cover, bounds, rng, log=print, tea=None):
+SPECIES = {name: number for number, name in SPECIES_NAMES.items()}
+
+
+def _mix(said, default):
+    """The species a kind of tree is made of: the city's look may say ("trees": {"woods": [...], "lawns":
+    [...], "streets": species}, by name — New York's woods are planes and oaks, not Hangzhou's camphors)."""
+    if not said:
+        return default
+    if isinstance(said, str):
+        return (SPECIES[said],)
+    return tuple(SPECIES[name] for name in said)
+
+
+def generate(ground_data, buildings, height, cover, bounds, rng, log=print, tea=None, mixes=None):
     """-> tree records in world metres.
 
     ground_data: ground.Ground. buildings: building footprints. height: terrain sampler.
     cover: (classes, x0, y0, step) from landcover. bounds: (west, south, east, north) in world metres.
     tea: classify.in_tea_zones, where the map's trees are tea bushes and few real trees are put among them.
+    mixes: {"woods": ..., "lawns": ..., "streets": ...} as the city's look says ("trees"), or None.
     """
+    said = mixes or {}
+    woods_mix = _mix(said.get("woods"), WOODS_MIX)
+    lawn_mix = _mix(said.get("lawns"), LAWN_MIX)
+    street_minor = _mix(said.get("streets"), (STREET_CLASSES[ROAD_MINOR],))[0]
+    street_classes = {ROAD_MAJOR: STREET_CLASSES[ROAD_MAJOR], ROAD_SECONDARY: STREET_CLASSES[ROAD_SECONDARY], ROAD_MINOR: street_minor}
     west, south, east, north = bounds
     building_tree = STRtree(buildings)
     # carriageways only: a street tree stands on the pavement, which must not count as road
@@ -139,12 +158,12 @@ def generate(ground_data, buildings, height, cover, bounds, rng, log=print, tea=
     x, y = x[keep], y[keep]
     in_region = (x > west - 2000) & (x < east + 2000) & (y > south - 2000) & (y < north + 2000)
     x, y = x[in_region], y[in_region]
-    woods = make(x, y, _pick(WOODS_MIX, len(x), rng), WOODS)
+    woods = make(x, y, _pick(woods_mix, len(x), rng), WOODS)
     groups.append(woods)
     log(f"trees from the satellite map: {len(woods)}")
 
     # ---- OSM woods outside those cells, and lawns ----
-    for cls, per_m2, mix, kind in ((FOREST, OSM_WOOD_M2, WOODS_MIX, WOODS), (GRASS, LAWN_M2, LAWN_MIX, LAWNS)):
+    for cls, per_m2, mix, kind in ((FOREST, OSM_WOOD_M2, woods_mix, WOODS), (GRASS, LAWN_M2, lawn_mix, LAWNS)):
         xs, ys = [], []
         for polygon in ground_data.parts.get(cls, []):
             count = int(rng.poisson(polygon.area / per_m2))
@@ -171,7 +190,7 @@ def generate(ground_data, buildings, height, cover, bounds, rng, log=print, tea=
     # deeper row — the planted belt the great streets of a Chinese city wear
     xs, ys, kinds = [], [], []
     for line, cls, width in ground_data.roads:
-        if cls not in STREET_CLASSES:
+        if cls not in street_classes:
             continue
         points, direction = _rows_along(line, STREET_TREE_M, 0.18, rng)
         if not len(points):
@@ -183,7 +202,7 @@ def generate(ground_data, buildings, height, cover, bounds, rng, log=print, tea=
                 # sideways to the direction of the street
                 xs.append(points[:, 0] + sign * direction[:, 1] * offset)
                 ys.append(points[:, 1] - sign * direction[:, 0] * offset)
-                kinds.append(numpy.full(len(points), STREET_CLASSES[cls]))
+                kinds.append(numpy.full(len(points), street_classes[cls]))
     if xs:
         made = make(numpy.concatenate(xs), numpy.concatenate(ys), numpy.concatenate(kinds), STREETS)
         groups.append(made)

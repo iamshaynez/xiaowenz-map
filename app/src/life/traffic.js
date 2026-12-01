@@ -219,6 +219,7 @@ export class Traffic {
     this.drawn = { cars: 0, boats: 0, people: 0 };
     this.lampHeads = new Float32Array(64 * 3);      // where the lamps near the camera stand, for the pools of light
     this.lampCount = 0;
+    this.leftHand = false;                          // 哪一侧行车：东京靠左，其余靠右（城市清单里的 drive）
   }
 
   static grow(buffer, n) {
@@ -340,7 +341,7 @@ export class Traffic {
         const p = this.spot;
         along(line.points, s, p);
         const tx = p.tx * dir, ty = p.ty * dir;
-        const lane = dir * line.width * laneShare;          // to the right of the way it is going
+        const lane = dir * line.width * laneShare * (this.leftHand ? -1 : 1);   // 前进方向这一侧的车道（靠左的城市在对向）
         const x = tile.x0 + p.x + ty * lane, y = tile.y0 + p.y - tx * lane;
         if (!this.near(x, y)) continue;                      // the line runs on beyond the frame; what is out there is not drawn
         const [length, width, height] = sizeOf(kind);
@@ -398,7 +399,7 @@ export class Traffic {
       const p = this.spot;
       along(line.points, s, p);
       const tx = p.tx * dir, ty = p.ty * dir;
-      const side = dir > 0 ? -1 : 1;                       // parked on the right of the way it faces
+      const side = (dir > 0 ? -1 : 1) * (this.leftHand ? -1 : 1);   // parked on the right of the way it faces（靠左的城市在对向）
       const x = tile.x0 + p.x + ty * lane * side, y = tile.y0 + p.y - tx * lane * side;
       if (!this.near(x, y)) continue;
       const kind = r < 0.18 ? KIND.SUV : (r < 0.30 ? KIND.VANBOX : KIND.CAR);

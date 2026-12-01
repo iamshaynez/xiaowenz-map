@@ -34,7 +34,7 @@ def step_sources(city, log):
 
 def step_osm(city, log):
     from .osm_extract import extract
-    layers = extract(city, sources.osm_file(city), log=log)
+    layers = extract(city, sources.osm_files(city), log=log)
     layers.save(city.work / "osm.pkl")
 
 
@@ -89,7 +89,7 @@ def step_trees(city, log):
     west, south, east, north = city.bounds()
     records = tree_data.generate(ground_data, numpy.asarray([b["geom"] for b in buildings], dtype=object), scene.surface(grid, info, TILE_M / scene.TERRAIN_CELLS),
                                  landcover.load(city.work / "landcover.npz"), (west - 100, south - 100, east + 100, north + 100), numpy.random.default_rng(20261122), log=log,
-                                 tea=lambda x, y: classify.in_tea_zones(city, x, y))
+                                 tea=lambda x, y: classify.in_tea_zones(city, x, y), mixes=city.look.get("trees"))
     numpy.save(city.work / "trees.npy", records)
 
 

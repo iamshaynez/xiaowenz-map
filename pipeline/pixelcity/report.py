@@ -79,7 +79,9 @@ def build(city, log=print):
     add("# 数据报告\n")
     add(f"> 像素{city.name}{city.subtitle}活地图的数据底座。所有数字由 `python -m pixelcity.report {city.id}` 从 `data/work/{city.id}/` 和 `data/baked/{city.id}/` 现算，写进本文件。\n")
     add("## 范围\n")
-    add(f"- 经纬 {city.west}–{city.east} E，{city.south}–{city.north} N。投影 UTM {city.epsg - 32600}N（EPSG:{city.epsg}），原点东 {city.origin_e:.0f}、北 {city.origin_n:.0f}。")
+    lon_ew = "W" if city.east < 0 else "E"
+    lat_ns = "S" if city.north < 0 else "N"
+    add(f"- 经纬 {abs(city.west)}–{abs(city.east)} {lon_ew}，{abs(city.south)}–{abs(city.north)} {lat_ns}。投影 UTM {city.epsg - 32600}N（EPSG:{city.epsg}），原点东 {city.origin_e:.0f}、北 {city.origin_n:.0f}。")
     turn = math.degrees(math.atan2(index["island"]["sin"], index["island"]["cos"]))
     add(f"- 外接框 {east - west:.0f} 米东西 × {north - south:.0f} 米南北，约 {region_km2:.0f} 平方公里；范围本身在地面是个转了约 {turn:.1f} 度的四边形（见 `index.json` 的 `island`）。")
     add(f"- 烘焙 {index['tilesBaked']} 块 1 公里瓦片，外加全景包 `overview.bin`。\n")

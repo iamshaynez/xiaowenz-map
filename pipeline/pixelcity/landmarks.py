@@ -26,7 +26,7 @@ from .city import TILE_M, of
 from .osm_extract import Layers
 
 TABLE = "landmarks.json"
-PART_KEYS = ("title", "lon", "lat", "angle", "kit", "clear", "clearSpan", "clearPoly")
+PART_KEYS = ("title", "lon", "lat", "at", "angle", "kit", "clear", "clearSpan", "clearPoly")
 SIDES = ("east",)          # the sides of its feature a landmark may be placed on, besides its middle (see standing)
 
 # The city's other places of note, collected by rule (D100's M10): the stadium, museum, campus, great
@@ -192,15 +192,23 @@ def standing(geom, where):
 
 
 def entry(c, osm, group, row):
-    """One landmark of the table, as the app reads it, stood on the feature it names and placed by longitude and latitude."""
-    x, y, angle, span = standing(find(osm, row["layer"], row["name"], row.get("tag")), row.get("place"))
+    """One landmark of the table, as the app reads it, stood on the feature it names and placed by longitude and
+    latitude. A row that says `at` ([lon, lat]) stands there instead — for what the map draws but does not name
+    (Asakusa's main hall has no name on it); the coordinate is still the map's own, measured off its outline."""
+    if row.get("at") is not None:
+        x, y = (float(v) for v in c.project(row["at"][0], row["at"][1]))
+        angle, span = None, None
+        where = f"the map, measured at {row['at'][0]}, {row['at'][1]}"
+    else:
+        x, y, angle, span = standing(find(osm, row["layer"], row["name"], row.get("tag")), row.get("place"))
+        where = f"OpenStreetMap: {row['layer']} “{row['name']}”"
     if row.get("angle") is not None:
         angle = row["angle"]                    # an angle said in the table wins (a gate facing the walls' own way)
     lon, lat = c.unproject(x, y)
     view = row.get("view", {"scale": 0})          # a part is not flown to on its own: no view is given for it
     item = {"title": row["title"], "group": group, "lon": round(float(lon), 6), "lat": round(float(lat), 6),
             "view": {"scale": view["scale"], **{key: value for key, value in view.items() if key != "scale"}},
-            "note": row.get("note", ""), "source": f"OpenStreetMap: {row['layer']} “{row['name']}”"}
+            "note": row.get("note", ""), "source": where}
     if angle is not None:
         item["angle"] = round(float(angle), 5)
     if row.get("kit"):

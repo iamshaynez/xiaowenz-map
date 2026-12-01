@@ -50,8 +50,18 @@ def tiles(said, what):
     return [str(said)]
 
 
+def osm_files(c):
+    """The extracts the city is built from: city.json holds one address there, or a list of them — a region that
+    reaches across an extract's border (New York across the Hudson) names every extract it is built from."""
+    said = c.sources["osm"]
+    urls = list(said) if isinstance(said, (list, tuple)) else [said]
+    if not urls or not all(isinstance(url, str) for url in urls):
+        raise SystemExit('"osm" in city.json must be one address or a list of addresses')
+    return [RAW / "osm" / Path(urlsplit(url).path).name for url in urls]
+
+
 def osm_file(c):
-    return RAW / "osm" / Path(urlsplit(c.sources["osm"]).path).name
+    return osm_files(c)[0]
 
 
 def building_tiles(c):
@@ -96,13 +106,17 @@ def landcover_files(c):
 
 
 def dem_cell(lon, lat):
-    """The GLO-30 tile covering a point: 'N30_00_E120_00' is the degree cell of 30-31 north, 120-121 east."""
-    return f"N{math.floor(lat):02d}_00_E{math.floor(lon):02d}_00"
+    """The GLO-30 tile covering a point: 'N30_00_E120_00' is the degree cell of 30-31 north, 120-121 east; south or
+    west of nought the letter turns, as the source itself names them ('S01_00_W075_00')."""
+    row, col = math.floor(lat), math.floor(lon)
+    return f"{'N' if row >= 0 else 'S'}{abs(row):02d}_00_{'E' if col >= 0 else 'W'}{abs(col):03d}_00"
 
 
 def cover_cell(lon, lat):
-    """The WorldCover tile covering a point: 'N30E120' — the satellite map is cut three degrees a side."""
-    return f"N{3 * math.floor(lat / 3):02d}E{3 * math.floor(lon / 3):02d}"
+    """The WorldCover tile covering a point: 'N30E120' — the satellite map is cut three degrees a side; south or
+    west of nought the letter turns ('N39W075')."""
+    row, col = 3 * math.floor(lat / 3), 3 * math.floor(lon / 3)
+    return f"{'N' if row >= 0 else 'S'}{abs(row):02d}{'E' if col >= 0 else 'W'}{abs(col):03d}"
 
 
 def cells(west, south, east, north, cell, step=1):
@@ -169,7 +183,7 @@ def read(note):
 def notes(c):
     """{osm, buildings, dem, landcover}: the note beside each of the city's sources, as it is. A source of several
     tiles gives the notes of its files as a list, in the order of the tiles."""
-    out = {"osm": read(osm_file(c).with_name(osm_file(c).name + ".json")),
+    out = {"osm": _notes_of_files(osm_files(c)),
            "buildings": _notes_of_folders(c), "dem": _notes_of_files(dem_files(c)), "landcover": _notes_of_files(landcover_files(c))}
     return out
 
@@ -335,12 +349,15 @@ def ensure(c, log=print, fetch_missing=True):
     covering(c, "land cover", landcover_tiles(c), cover_cell, 3)
     _missing_footprints(c, log, fetch_missing)
     out = {"buildings": _noted_footprints(c, log)}
-    for kind, files, template, what in (("osm", [osm_file(c)], None, "the OpenStreetMap extract"),
+    urls = c.sources["osm"] if isinstance(c.sources["osm"], (list, tuple)) else [c.sources["osm"]]
+    dem_urls = c.sources.get("demUrl") or {}      # 一块一址的覆盖表：地形换别家（如 FABDEM 的裸地）时按瓦片名给地址
+    for kind, files, template, what in (("osm", osm_files(c), None, "the OpenStreetMap extract"),
                                         ("dem", dem_files(c), DEM_URL, "the terrain"),
                                         ("landcover", landcover_files(c), COVER_URL, "the land cover")):
         said = []
         for file in files:
-            url = template.format(tile=file.stem) if template else c.sources["osm"]
+            url = template.format(tile=file.stem) if template else urls[files.index(file)]
+            url = dem_urls.get(file.stem, url)
             fetched = None
             if not file.exists():
                 if not fetch_missing:
