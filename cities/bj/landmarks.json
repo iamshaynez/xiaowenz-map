@@ -122,6 +122,14 @@
      "view": {
       "scale": 2.0
      }
+    },
+    {
+     "title": "孙中山像",
+     "layer": "places",
+     "name": "孙中山像",
+     "view": {
+      "scale": 2.0
+     }
     }
    ]
   },

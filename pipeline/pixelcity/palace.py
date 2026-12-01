@@ -25,12 +25,16 @@ COURT_MIN_M2 = 90.0             # a paving slab smaller than this is a sliver; d
 WALL_THICKNESS_M = 9.0          # the walls are ten metres at the top of them (the record's); the map's say nine
 MODERN_HUTS = ("安检", "警务", "派出所", "消防", "售票", "厕所", "卫生间", "便利店", "库房", "机房")
 GATE_PLATFORM_M = {"午门": 128.0, "神武门": 46.0, "东华门": 42.0, "西华门": 42.0}   # the platforms' width across the wall (the record's)
+# the bronze vessels the map itself marks (tourism=artwork nodes inside the walls): the pair at the 太和门
+# front are its lions, the rest are vats and creatures standing where the map says. Their kind follows the
+# nearest structure: in front of a gate a lion, elsewhere a vat
+DECOR_NODE_NAMES = ()           # matched by tag (tourism=artwork), not by name
 
 
 # the great structures the model draws by hand, at the measures the map gives them (and heights the
 # record gives: 太和殿 26.92 m on a terrace 8.13 m high; the court gates lower by manner)
 MAJORS = ("午门", "神武门", "东华门", "西华门", "太和门", "太和殿", "中和殿", "保和殿",
-          "乾清门", "乾清宫", "交泰殿", "坤宁宫", "钦安殿", "万春亭", "千秋亭", "澄瑞亭", "浮碧亭", "内金水桥")
+          "乾清门", "乾清宫", "交泰殿", "坤宁宫", "钦安殿", "万春亭", "千秋亭", "澄瑞亭", "浮碧亭")
 # the round pavilions of the 御花园: drawn as circles, not halls
 ROUND_PAVILIONS = ("万春亭", "千秋亭", "澄瑞亭", "浮碧亭")
 
@@ -70,6 +74,12 @@ def local_bounds(geom, centre, angle):
     u = (pts[:, 0] - centre.x) * ca - (pts[:, 1] - centre.y) * sa
     v = (pts[:, 0] - centre.x) * sa + (pts[:, 1] - centre.y) * ca
     return float(u.min()), float(u.max()), float(v.min()), float(v.max())
+
+
+def local_point(p, centre, angle):
+    """A world point in palace-local coordinates: (u, v)."""
+    ca, sa = math.cos(-angle), math.sin(-angle)
+    return ((p.x - centre.x) * ca - (p.y - centre.y) * sa, (p.x - centre.x) * sa + (p.y - centre.y) * ca)
 
 
 def to_lonlat(c, corners_uv, centre, angle):
@@ -153,6 +163,55 @@ def plan_palace(c, osm, row, said, log=print):
                       "u": round((b[0] + b[1]) / 2, 1) if b else round(u0 + 350, 1),
                       "v": round(float(line), 1), "across": GATE_PLATFORM_M[title]})
 
+    # the decorations. The map itself marks some (tourism=artwork nodes inside the walls: the bronze lions
+    # at the 太和门 front, vats and creatures standing in the courts) — those stand at the map's own points.
+    # The ones the map leaves out stand by measured bounds and the manner of the palace: vats in rows along
+    # the flanks of the great courts, the creatures and the sundial and the grain measure at 太和殿's
+    # terrace front. Nothing is hand-typed.
+    decor = []
+    for g, t in osm.places:
+        if t.get("tourism") != "artwork" or not rect.intersects(g):
+            continue
+        p = g if g.geom_type == "Point" else g.centroid
+        u, v = local_point(p, centre, angle)
+        decor.append(["lion" if u < -250 else "vat", round(u, 1), round(v, 1)])
+    tj, tm, qqm, qqg, kn, bh = (major_bounds.get(n) for n in ("太和殿", "太和门", "乾清门", "乾清宫", "坤宁宫", "保和殿"))
+    if tj:
+        for side in (-1, 1):                               # the bronze creature pair at the terrace front
+            decor.append(["creature", round(tj[0] + 8.0, 1), round(tj[3] / 2 * 0.59 * side, 1)])
+            decor.append(["dial", round(tj[0] + 4.0, 1), round((tj[3] / 2 + 4.0) * side, 1)])
+        if tm:
+            v = round(tj[3] / 2 + 12.0, 1)                 # vats in rows along the 太和殿广场's flanks
+            u = tm[1] + 14.0
+            while u < tj[0] - 14.0:
+                for side in (-1, 1):
+                    decor.append(["vat", round(u, 1), round(v * side, 1)])
+                u += 14.0
+    if qqm and bh:
+        u = bh[1] + 14.0                                   # rows along the 乾清门 courtyard
+        while u < qqm[0] - 12.0:
+            for side in (-1, 1):
+                decor.append(["vat", round(u, 1), round((qqm[3] / 2 + 8.0) * side, 1)])
+            u += 12.0
+    if qqg and kn:
+        u = qqg[1] + 12.0                                  # rows in the 后三宫's own court
+        while u < kn[0] - 12.0:
+            for side in (-1, 1):
+                decor.append(["vat", round(u, 1), round((qqg[3] / 2 - 4.0) * side, 1)])
+            u += 14.0
+    screen = None
+    for g, t in osm.places:
+        if t.get("name") == "九龙壁" and rect.buffer(2).intersects(g):
+            u, v = local_point(g if g.geom_type == "Point" else g.centroid, centre, angle)
+            screen = {"u": round(u, 1), "v": round(v, 1), "length": 29.4, "height": 3.5}   # the record's own
+            break
+    # the five bridges of the 内金水桥, each its own mapped polygon in the places layer
+    bridges = []
+    for g, t in osm.places:
+        if t.get("name") == "内金水桥" and rect.intersects(g) and g.geom_type != "Point":
+            bu0, bu1, bv0, bv1 = local_bounds(g, centre, angle)
+            bridges.append([round(bu0, 1), round(bu1, 1), round(bv0, 1), round(bv1, 1)])
+
 
     for g, t in osm.buildings:
         name = str(t.get("name", ""))
@@ -206,6 +265,9 @@ def plan_palace(c, osm, row, said, log=print):
         "pavilions": pavilions,
         "halls": halls,
         "courts": courts,
+        "decor": decor,
+        "screen": screen,
+        "bridges": bridges,
         "clearPoly": clear_poly,
     }
     row["clearPoly"] = clear_poly                    # nothing mapped is drawn inside: the kit redraws it all
@@ -227,6 +289,10 @@ def plan_palace(c, osm, row, said, log=print):
             small = said_sub["title"] == "端门"
             said_sub["kit"].update(width=round(bv1 - bv0, 1), depth=round(bu1 - bu0, 1),
                                    wallH=12.0 if small else 14.6, towerH=28.0 if small else 34.7)
+            if not small:                                  # the stone lion pairs, flanking the central arches
+                w2, d2 = (bv1 - bv0) / 2, (bu1 - bu0) / 2
+                said_sub["kit"]["lions"] = [[round(x, 1), round(y, 1)] for x in (d2 + 8.0, -(d2 + 8.0))
+                                            for y in (w2 * 0.38, -w2 * 0.38)]
             huabiao = []
             for hg, ht in osm.places:
                 if ht.get("name") == "华表" and hg.centroid.distance(gc) < 150:
@@ -250,13 +316,14 @@ def plan_square(c, osm, row, said, log=print):
     SPECS = {
         "人民英雄纪念碑": {"kit": {"model": "heroMonument", "height": 37.94}, "margin": 8.0},
         "毛主席纪念堂": {"kit": {"model": "colonnadeHall", "height": 33.6, "body": 105.5, "porch": "all",
-                            "roofBand": "gold"}, "margin": 10.0},
+                            "roofBand": "gold", "groups": "flanks"}, "margin": 10.0},
         "人民大会堂": {"kit": {"model": "congressHall", "height": 46.5}, "margin": 10.0},
         "中国国家博物馆": {"kit": {"model": "colonnadeHall", "height": 42.5, "porch": "west", "roofBand": "cream"},
                       "margin": 10.0},
         "正阳门": {"kit": {"model": "cityGate", "platformH": 13.2, "height": 42.0}, "margin": 8.0},
         "正阳门箭楼": {"kit": {"model": "arrowTower", "platformH": 12.0, "height": 38.0}, "margin": 8.0},
         "天安门广场旗杆": {"kit": {"model": "flagpole", "height": 22.5}, "margin": 4.0},
+        "孙中山像": {"kit": {"model": "statueFigure", "height": 6.5}, "margin": 5.0},
     }
     patched = 0
     for said_sub in said.get("parts", []):
@@ -280,6 +347,14 @@ def plan_square(c, osm, row, said, log=print):
             gu0, gu1, gv0, gv1 = local_bounds(g, gc, angle)
             said_sub["kit"]["width"] = round(gv1 - gv0, 1)
             said_sub["kit"]["depth"] = round(gu1 - gu0, 1)
+            if said_sub.get("title") == "正阳门":
+                across = min(gv1 - gv0, 62.0)              # what the model clamps the platform to
+                said_sub["kit"]["lions"] = [[round(-(gu1 - gu0) / 2 - 10.0, 1), round((across / 2 + 8.0) * s, 1)]
+                                            for s in (-1, 1)]          # the stone pair at its south front
+            if said_sub.get("title") == "毛主席纪念堂":
+                du = spec["kit"]["body"]
+                said_sub["kit"]["groups"] = [[round((du / 2 + 16.0) * s, 1), round(26.0 * t, 1)]
+                                             for s in (-1, 1) for t in (-1, 1)]    # the four sculpture groups
             m = spec["margin"]
             edge = [(gu0 - m, gv0 - m), (gu1 + m, gv0 - m), (gu1 + m, gv1 + m), (gu0 - m, gv1 + m)]
             corners_ll = to_lonlat(c, edge, gc, angle)

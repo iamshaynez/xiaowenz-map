@@ -519,6 +519,69 @@ export function waveHall(c, { length = 500, depth = 110, sill = 40, crest = 100,
   return k;
 }
 
+// The decorations of the palace and the gates, shared by the compound and the towers that flank the
+// square: a beast, a vat, a bronze creature, the sundial and the grain measure, the Nine-Dragon Screen.
+// Each is drawn a step taller than life, so that it reads at a flight's distance (the shop signs' rule).
+// A beast of the courts: a pedestal, a crouching body, a maned head. `goldBody` is the bronze of the
+// palace's own beasts; the gates' lions are of white marble
+function lionAt(k, c, x, y, h = 4.5, goldBody = false) {
+  const white = k.part(c.white, c.white), gold = k.part(c.gold, c.gold), dark = k.part(c.dark, c.dark),
+        p = goldBody ? gold : white;
+  k.box(white, x, y, 0.3, 2.4, 2.4, 1.1);                          // the pedestal of marble
+  k.box(p, x, y, 1.4, 1.7, 1.3, h * 0.42);                         // the body, crouching
+  k.box(p, x - 0.75, y, 1.4 + h * 0.30, 0.9, 0.9, h * 0.34);       // the maned head, raised and forward
+  k.box(p, x - 1.05, y - 0.45, 1.4, 0.75, 0.35, h * 0.30);         // a foreleg
+  k.box(p, x - 1.05, y + 0.45, 1.4, 0.75, 0.35, h * 0.30);
+  k.box(goldBody ? gold : dark, x, y + 0.62, 1.4 + h * 0.14, 0.5, 0.3, 0.35);   // the ball under a paw
+}
+
+// a vat of bronze: a drum with a rim, standing in the courts against fire
+function vatAt(k, c, x, y, h = 2.4) {
+  const stone = k.part(c.stone, c.stone), gold = k.part(c.gold, c.gold), dark = k.part(c.dark, c.dark);
+  k.box(stone, x, y, 0.3, 2.0, 2.0, 0.3);                          // its base of stone
+  k.prism(gold, x, y, 0.6, h - 0.35, 1.1, 12);
+  k.prism(dark, x, y, 0.75, h - 0.5, 0.95, 12);                    // the mouth, dark inside
+  k.ring(gold, x, y, 0.9, h, 1.15, h - 0.35, 12);                  // the rim
+}
+
+// a bronze creature at the terrace front (the crane and the turtle of 太和殿), on its stand
+function creatureAt(k, c, x, y, h = 2.8) {
+  const stone = k.part(c.stone, c.stone), gold = k.part(c.gold, c.gold);
+  k.box(stone, x, y, 0.3, 1.4, 1.4, 1.3);
+  k.box(gold, x, y, 1.6, 0.9, 1.5, h * 0.36);
+  k.box(gold, x + 0.15, y, 1.6 + h * 0.36, 0.6, 0.6, h * 0.3);     // the neck, rising
+  k.prism(gold, x + 0.15, y, 1.6 + h * 0.66, 1.9 + h * 0.66, 0.4, 8);
+}
+
+// the sundial and the grain measure on the terrace corners
+function dialAt(k, c, x, y, kind) {
+  const stone = k.part(c.stone, c.stone), dark = k.part(c.dark, c.dark);
+  k.box(stone, x, y, 0.3, 1.6, 1.6, 0.9);
+  if (kind === 'sundial') {
+    k.box(stone, x, y, 1.2, 0.5, 0.5, 1.0);
+    k.cap(stone, x, y, 2.3, 0.9, 12);
+    k.box(dark, x, y, 2.3, 1.5, 0.3, 0.25);                        // the dial's plate, tilted to the eye
+  } else {
+    k.box(stone, x, y, 1.2, 1.3, 1.3, 1.1);
+    k.box(stone, x, y, 2.3, 0.9, 0.9, 0.6);
+  }
+}
+
+// the Nine-Dragon Screen: a wall of glazed tile, its dragons a band of colour across the face — at this
+// distance a band of tiles is what reads
+function screenAt(k, c, s) {
+  const stone = k.part(c.stone, c.stone), gold = k.part(c.gold, c.gold), dark = k.part(c.dark, c.dark),
+        white = k.part(c.white, c.white);
+  const x = s.u, y = s.v;
+  k.box(stone, x, y, 0.3, 1.9, s.length + 2, 0.9);                 // the base of marble
+  k.box(dark, x, y, 1.2, 1.3, s.length, s.height - 1.7);           // the wall, dark where the dragons play
+  const n = Math.round(s.length / 1.8);
+  const tiles = [gold, white, gold, stone, white, gold];
+  for (let i = 0; i < n; i++)                                      // the band of glazed tiles, north face
+    k.box(tiles[i % 6], x + 0.75, y - s.length / 2 + (i + 0.5) * s.length / n, 1.6, 0.25, s.length / n, s.height - 2.4);
+  k.box(gold, x, y, s.height - 0.5, 1.9, s.length + 1, 0.5);       // the capped ridge
+}
+
 // 故宫, rebuilt from the map: the bake measures the walls' rectangle off the mapped compound (the Ming
 // surveyors stood it a degree and a half off the map's north, and the plan carries that bearing), reads
 // the footprint of every hall inside, and hands the model its plan — the walls with their four gates, the
@@ -615,11 +678,23 @@ export function forbiddenCity(c, { plan = {} }) {
     if (g.double) pavilion(g.u, g.v, 10.3, tu[0], tu[1], 8.5, true);
     else pavilion(g.u, g.v, 10.3, tu[0], tu[1], 8);
   };
-  // a bridge of the 内金水桥: a slab of marble over the water with a low parapet each side
+  // a bridge of the 内金水桥: a cambered slab of marble over the water, a parapet each side following the
+  // camber, and posts of marble standing along them
   const bridge = (x, y, uSpan, vSpan) => {
-    k.box(white, x, y, 1.1, uSpan, vSpan, 0.6);
-    for (const side of [-1, 1]) k.box(white, x, y + side * (vSpan / 2 - 0.5), 1.7, uSpan, 0.6, 0.9);
+    const rise = 0.8, span = uSpan / 2;
+    for (const sx of [-1, 1]) k.box(white, x + sx * span / 2, y, 0.8, span, vSpan - 0.4, 0.55);
+    k.box(white, x, y, 0.8 + rise, uSpan * 0.6, vSpan - 0.4, 0.55);
+    for (const sx of [-1, 0, 1]) for (const sy of [-1, 1])                       // the posts at the rail's ends and crown
+      k.box(white, x + sx * span * 0.9, y + sy * (vSpan / 2 - 0.5), 1.35 + Math.max(sx, 0) * rise, 0.5, 0.5, 0.95);
+    for (const sx of [-1, 1]) for (const sy of [-1, 1])                          // the parapets, following the camber
+      k.box(white, x + sx * span / 2, y + sy * (vSpan / 2 - 0.5), 1.35 + (sx > 0 ? rise : 0), span, 0.5, 0.8);
   };
+  // the courts' own beasts and vessels, drawn by the shared builders below
+  const lion = (x, y, h, goldBody) => lionAt(k, c, x, y, h, goldBody);
+  const vat = (x, y, h) => vatAt(k, c, x, y, h);
+  const creature = (x, y, h) => creatureAt(k, c, x, y, h);
+  const dial = (x, y, kind) => dialAt(k, c, x, y, kind);
+  const screen = s => screenAt(k, c, s);
 
   // the paved courts between the buildings, the plan's own slabs
   for (const [u, v, w, d] of courts) k.box(paving, u, v, 0.3, w, d, 0.5);
@@ -710,12 +785,19 @@ export function forbiddenCity(c, { plan = {} }) {
     k.ring(gold, p.u, p.v, 0.3, 3.4 + p.r * 0.55, p.r * 1.3, 2.4, 12);
     k.prism(gold, p.u, p.v, 3.4 + p.r * 0.55, 3.4 + p.r * 0.55 + 1.2, 0.35, 6);
   }
-  // the 内金水桥, five bridges over the bend of the 金水河
-  const nj = at('内金水桥');
-  if (nj) {
-    const [x, , du, dv] = nj;
-    for (let i = 0; i < 5; i++) bridge(x, (i - 2) * dv / 5 * 0.92, 7, dv / 5 * 0.7);
+  // the 内金水桥, five bridges each at its own mapped crossing of the 金水河
+  for (const [u0, u1, v0, v1] of plan.bridges || [])
+    bridge((u0 + u1) / 2, (v0 + v1) / 2, u1 - u0, v1 - v0);
+
+  // the decorations, where the plan says: the map's own beasts and vessels, and the rows and pairs the
+  // courts' manner asks for (the plan's measure, never a hand-typed place)
+  for (const [kind, u, v] of plan.decor || []) {
+    if (kind === 'lion') lion(u, v, 4.5, true);                    // the bronze lions of the 太和门
+    else if (kind === 'creature') creature(u, v);
+    else if (kind === 'dial') dial(u, v, v > 0 ? 'sundial' : 'measure');   // west the sundial, east the measure
+    else vat(u, v);
   }
+  if (plan.screen) screen(plan.screen);
 
   // the lesser halls, every one where the map has it
   for (const [u, v, w, d, h, kind] of halls) {
@@ -767,7 +849,7 @@ export function qiNianDian(c, { height = 38, diameter = 30 }) {
 // with its five (three at 端门) arches and a parapet of marble on top, and over it the nine-bay tower,
 // two eaves of gold — 34.7 m to the ridge at 天安门. The width, depth and the two heights are the map's
 // and the record's own, filled in by the bake; the 华表 stand where the map has them.
-export function gateTower(c, { width = 121, depth = 41, wallH = 14.6, towerH = 34.7, huabiao = [] }) {
+export function gateTower(c, { width = 121, depth = 41, wallH = 14.6, towerH = 34.7, huabiao = [], lions = [] }) {
   const k = new Kit();
   const white = k.part(c.stone, c.stone, 4), red = k.part(c.red, c.red, 8), gold = k.part(c.gold, c.gold),
         dark = k.part(c.dark, c.dark);
@@ -799,6 +881,8 @@ export function gateTower(c, { width = 121, depth = 41, wallH = 14.6, towerH = 3
     k.prism(gold, u, v, 8.6, 9.8, 0.5, 6);
     k.cap(gold, u, v, 9.8, 0.5, 6);
   }
+  // the stone lions, where the bake measured them: a pair each side of the way through
+  for (const [x, y] of lions || []) lionAt(k, c, x, y, 4.5);
   return k;
 }
 
@@ -878,7 +962,7 @@ export function heroMonument(c, { height = 37.94, width = 46, depth = 69 }) {
 // square pillars standing proud of the wall, a cornice and a flat roof with its band. The Memorial Hall
 // is 105.5 m square and 33.6 m tall; the Museum keeps its own footprint, 42.5 m to the cornice, its
 // pillars on the face towards the square. `width` runs across (east-west), `depth` along the axis.
-export function colonnadeHall(c, { width = 105.5, depth = 105.5, height = 33.6, body = 0, porch = 'all', roofBand = 'gold' }) {
+export function colonnadeHall(c, { width = 105.5, depth = 105.5, height = 33.6, body = 0, porch = 'all', roofBand = 'gold', groups = [] }) {
   const k = new Kit();
   const cream = k.part(c.cream, c.cream, 10), white = k.part(c.white, c.white), gold = k.part(c.gold, c.gold);   // a plain pale-stone wall; the colonnade carries the detail
   const dv = body || width, du = body || depth, hallH = height - 7.2;   // plinth, cornice and roof band close on `height`
@@ -902,6 +986,16 @@ export function colonnadeHall(c, { width = 105.5, depth = 105.5, height = 33.6, 
   for (const [px, py, pw, pd] of [[0, dv / 2 - 1.8, du, 3.6], [0, -dv / 2 + 1.8, du, 3.6],
                                   [du / 2 - 1.8, 0, 3.6, dv - 7.2], [-du / 2 + 1.8, 0, 3.6, dv - 7.2]])
     k.box(bw, px, py, zBand, pw, pd, 0.9);                                     // the roof's band, a rim of it
+  // the sculpture groups at the fronts, where the bake measured them: each a base with three figures of
+  // white stone standing together
+  for (const [gx, gy] of groups || []) {
+    k.box(white, gx, gy, 0, 9, 5, 1.2);
+    for (const f of [-1, 0, 1]) {
+      k.box(white, gx, gy + f * 1.7, 1.2, 2.2, 1.3, 2.2);                      // a figure, standing
+      k.box(white, gx, gy + f * 1.7, 3.4, 1.2, 1.2, 1.3);
+      k.box(white, gx, gy + f * 1.7, 4.7, 0.8, 0.8, 0.7);
+    }
+  }
   return k;
 }
 
@@ -937,7 +1031,7 @@ export function congressHall(c, { width = 336, depth = 216, height = 46.5 }) {
 // 正阳门, the great front gate of the old city: a brick platform 13.2 m high with three arches, and over
 // it the tower of two eaves under grey tiles — 42 m in all, the tallest of the gates. The platform's
 // measures are the map's own (clamped to the record's 62 m across where the map drew the walls beside it).
-export function cityGate(c, { width = 62, depth = 24, platformH = 13.2, height = 42 }) {
+export function cityGate(c, { width = 62, depth = 24, platformH = 13.2, height = 42, lions = [] }) {
   const k = new Kit();
   const brick = k.part(c.grey, c.grey, 4), red = k.part(c.red, c.red, 8), dark = k.part(c.dark, c.dark),
         tile = k.part(c.slate, c.slate);
@@ -951,6 +1045,7 @@ export function cityGate(c, { width = 62, depth = 24, platformH = 13.2, height =
   k.box(red, 0, 0, platformH + wallH2 + 2.2, td * 0.72, tw * 0.66, 4.6);
   const topZ = platformH + wallH2 + 2.2 + 4.6 - 0.7;
   k.hipRoof(tile, 0, 0, topZ, tw * 0.92, td * 1.0, height - topZ, true, Math.PI / 2);
+  for (const [x, y] of lions || []) lionAt(k, c, x, y, 4.5);           // the stone pair at its front
   return k;
 }
 
@@ -988,5 +1083,20 @@ export function flagpole(c, { height = 22.5 }) {
   k.prism(white, 0, 0, 1.3, height, 0.3, 8);                                   // the pole
   k.prism(metal, 0, 0, height, height + 0.7, 0.34, 6);                         // the ball on top
   k.quad(red, [[0.3, -0.15, height - 3.4], [5.1, -0.15, height - 3.4], [5.1, -0.15, height - 0.7], [0.3, -0.15, height - 0.7]], 0, -1);   // the flag
+  return k;
+}
+
+// 孙中山像, the statue at the square's west edge: a pedestal of stone and the figure standing over it —
+// where the map has it, as tall as the record gives.
+export function statueFigure(c, { height = 6.5 }) {
+  const k = new Kit();
+  const white = k.part(c.white, c.white), stone = k.part(c.stone, c.stone), dark = k.part(c.dark, c.dark);
+  k.box(stone, 0, 0, 0, 4.4, 4.4, 2.2);                                        // the pedestal
+  const f = height - 2.2;
+  k.box(white, 0, 0, 2.2, 1.5, 0.9, f * 0.42);                                 // the figure's legs and coat
+  k.box(white, 0, 0, 2.2 + f * 0.42, 1.9, 1.1, f * 0.28);                      // the chest
+  k.box(white, 0, 0.55, 2.2 + f * 0.45, 0.5, 1.1, f * 0.3);                    // an arm held across
+  k.box(dark, 0, 0, 2.2 + f * 0.70, 1.6, 1.2, 0.35);                           // the shoulders
+  k.box(white, 0, 0, 2.2 + f * 0.70 + 0.35, 0.75, 0.75, 0.4);                  // the head
   return k;
 }
