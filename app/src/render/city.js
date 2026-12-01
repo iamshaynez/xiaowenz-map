@@ -122,6 +122,7 @@ export class CityRenderer extends StyleRenderer {
     this.mark = place('road_mark');
     this.markYellow = place('taxi_yellow');
     this.markTactile = place('tactile_yellow');
+    this.markBike = place('road_bike');
     this.trafficColours = TRAFFIC_COLOURS.map(name => place(name));
     // 街具的色板（life/furniture.js）：路面上的铁灰、蓝板、石栏、三家共享单车与信号灯的灯色，
     // 以及店铺 POI 十类的招牌板色（osm_extract.py 的 POI_CATEGORIES 同序）
@@ -635,7 +636,7 @@ export class CityRenderer extends StyleRenderer {
     let drawn = 0;
     for (const tile of tiles) {
       if (!tile.paths) continue;
-      if (!tile.stripes) tile.stripes = buildStripes(gl, tile, clearances, { white: this.mark, yellow: this.markYellow, tactile: this.markTactile });
+      if (!tile.stripes) tile.stripes = buildStripes(gl, tile, clearances, { white: this.mark, yellow: this.markYellow, tactile: this.markTactile, bike: this.markBike });
       if (!tile.stripes.count) continue;
       stripes.set('uOffset', [tile.x0 - city.x, tile.y0 - city.y]);
       gl.bindVertexArray(tile.stripes.mesh.vao);

@@ -285,11 +285,12 @@ export class Traffic {
         // the street's own kind of life (the bake carried it in the PATH's kind byte): an old street walks
         // and carries no traffic at all; a commercial street crowds its pavements and parks no cars; a
         // tourist shore is busy too
-        const crowd = line.kind === 1 ? 0.42 : line.kind === 2 ? 0.34 : line.kind === 3 ? 0.55 : 1.0;
-        const oldStreet = line.kind === 2;
+        const life = line.kind & 3;                  // the street-life kind; bit 4 is the painted cycleway's
+        const crowd = life === 1 ? 0.42 : life === 2 ? 0.34 : life === 3 ? 0.55 : 1.0;
+        const oldStreet = life === 2;
         if (street && which.cars && !oldStreet) {
           this.flow(line, n, street, time, tile, colours, 0.55, true, which.lit);
-          if (line.cls >= MAJOR && line.cls <= SERVICE && line.kind !== 1) this.parked(line, n, tile, colours);
+          if (line.cls >= MAJOR && line.cls <= SERVICE && life !== 1) this.parked(line, n, tile, colours);
         }
         if (water && which.boats && (line.cls !== LAKE || which.lake)) this.flow(line, n, water, time, tile, colours, line.cls === LAKE ? 0.2 : 0, false, false);
         if ((which.lamps || which.heads) && street) this.lamps(line, n, tile, colours, which.lit, which.lamps);

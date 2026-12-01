@@ -27,8 +27,11 @@ MIN_WATER_LINE_M = 150.0
 BOAT_WIDTH_M = {CANAL: 6.0, RIVER: 60.0, LAKE: 12.0}   # the room a route gives its boats: a canal is narrow, the river is not
 
 # a street's kind of life, from the city's own circles (city.json "look"): the byte rides in the PATH
-# section's spare slot, and the page reads it to thicken or quiet the street
+# section's spare slot, and the page reads it to thicken or quiet the street. Bit 4 says the mapped way
+# carries a painted cycleway lane, and the page lays a strip of green along each edge
 STREET_NONE, STREET_COMMERCIAL, STREET_OLD, STREET_TOURIST = 0, 1, 2, 3
+STREET_BICYCLE = 16
+BICYCLE_LANE_VALUES = ("lane", "track")   # 国内 OSM 对路侧自行车道常用 track
 
 
 def street_kind_of(city, x, y):
@@ -69,12 +72,15 @@ def collect(ground_data, osm, city, height, lake_routes=(), log=print):
     lines = []
     kind_of = street_kinds(city, osm)
 
-    def add(line, cls, width, level):
+    def add(line, cls, width, level, tags=None):
         """Keep a line as its parts, each a line of its own: a way cut in two by the region's edge moves nothing across the gap."""
+        bicycle = any(tags.get(t) in BICYCLE_LANE_VALUES for t in ("cycleway", "cycleway:both", "cycleway:forward", "cycleway:backward")) if tags else False
         for part in shapely.get_parts(line):
             if not part.is_empty:
                 middle = part.interpolate(0.5, normalized=True)
                 kind = kind_of(middle.x, middle.y) if cls in CAR_CLASSES + FOOT_CLASSES else STREET_NONE
+                if bicycle and cls in CAR_CLASSES:
+                    kind |= STREET_BICYCLE
                 lines.append((part, int(cls), float(width), level, kind))
 
     # streets. ground.py kept the centrelines but not the tags; a centreline's middle lies on the mapped
@@ -97,10 +103,10 @@ def collect(ground_data, osm, city, height, lake_routes=(), log=print):
         tags = tags_of[min(kinds, key=lambda k: ways[k].length)] if kinds else {}
         if ground._elevated(tags):
             # the cars ride the deck's own profile (ground.deck_mesh); a bridge built by hand keeps its level throughout
-            add(simplified, cls, width, ground.deck_level(line, height, ramps_of.get(id(line), (False, False))))
+            add(simplified, cls, width, ground.deck_level(line, height, ramps_of.get(id(line), (False, False))), tags)
             elevated += 1
         else:
-            add(simplified, cls, width, height)
+            add(simplified, cls, width, height, tags)
     log(f"streets for traffic: {len(lines)} lines, {elevated} of them on bridges or viaducts")
     # canals and the river
     water_lines = 0

@@ -33,7 +33,7 @@ const OWN_COLOUR_SHARE = 0.25;
 const OWN_COLOUR_LEAST = { '1-05': 0.18 };
 // per city: the landmarks whose view is deliberately not centred (a causeway runs across it; the Pearl's
 // standard shot stands aside on the Bund), and the least pixels a small built landmark has to show
-const LINEAR = { hz: ['1-05', '2-03'], sh: ['1-05'], cd: [], bj: [] };
+const LINEAR = { hz: ['1-05', '2-03'], sh: ['1-05'], cd: [], bj: ['1-02'] };   // bj 1-02 天安门广场: the square's view deliberately holds its flanking halls and the statue at its west edge
 const BUILT_LEAST = { hz: { '1-05': 60, '2-03': 800 }, sh: {}, cd: { '2-02': 250 }, bj: { '3-01': 120 } };   // bj 3-01 佛香阁: a small pagoda on the hill   // 2-02 崇丽阁: a small pagoda in a big park
 const OFF_CENTRE_PX = 40, SEEN_SHARE = 0.4, PLACE_COVER = 0.4;
 

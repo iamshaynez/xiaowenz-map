@@ -18,9 +18,17 @@ const QUAD = new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]);
 // by class of street: how the centre is painted — a double yellow line on the great roads, dashes on
 // the lesser — and which classes wear edge lines, stop lines and arrows
 const CENTRE = {
-  5: { double: true, edges: true, stops: true },
-  6: { spacing: 12, length: 3.2, edges: true, stops: true },
+  5: { double: true, edges: true, stops: true, lanes: true, turns: true },
+  6: { spacing: 12, length: 3.2, edges: true, stops: true, lanes: true },
 };
+const LANE_M = 3.4;                        // the width of a lane of traffic; the dividers follow from it
+const LANE_MIN_M = 6.4;                    // a carriageway half this wide carries two lanes a way
+const BICYCLE_BIT = 16;                    // the kind byte's bit: the mapped way wears a painted cycleway
+const BICYCLE_IN = 0.45, BICYCLE_WIDE = 0.7;   // the green strip sits just inside the edge line
+const DIAMOND_AFTER = 22.0;                // metres short of a zebra, the four diamonds that warn of it
+const DIAMOND_SIZE = 0.42, DIAMOND_STEP = 1.6;
+const TURN_AFTER = 5.0;                    // metres past the stop line, the left-turn arrow in the inner lane
+const TURN_IN = 1.8;                       // how far the left-turn arrow's lane stands in from the centre
 const DASH_WIDTH = 0.35;
 const PAINT_WIDTH = 0.12;                    // a solid line's own width
 const EDGE_IN = 0.45;                        // how far the edge line sits in from the carriageway's edge
@@ -36,9 +44,10 @@ const ARROW_STEM = 1.5, ARROW_HEAD = 0.55, ARROW_HALF = 0.11;
 const TACTILE_AFTER = 0.9;     // metres past the zebra where the tactile pad begins, on the pavement side
 const TACTILE_OUT = 2.2;       // how long a pad runs along the street
 const TACTILE_LIFT = 1.2;      // how far the pad's centre stands out of the carriageway, on the pavement
+const NODE_CROSSING = 1;       // the NODE layer's kind for a mapped pedestrian crossing (osm_extract.py)
 
 // heights above the road, one hair apart: paint never fights paint for the depth buffer
-const LIFT = { yellow: 0.12, edge: 0.13, dash: 0.14, zebra: 0.15, stop: 0.16, arrow: 0.17, tactile: 0.18 };
+const LIFT = { yellow: 0.12, edge: 0.13, dash: 0.14, zebra: 0.15, stop: 0.16, arrow: 0.17, turn: 0.17, bike: 0.115, tactile: 0.18, diamond: 0.14 };
 
 const fract = v => v - Math.floor(v);
 const hash = (a, b) => fract(Math.sin(a * 127.1 + b * 311.7 + 53.7) * 43758.5453);
@@ -130,7 +139,7 @@ function solid(line, s0, s1, lateral, half, mark, lift, out) {
 
 // a dashed centre line down one street, between `from` and `to`. Instances are tile-relative: the draw
 // adds the tile's corner
-function dashes(line, tile, mark, clearances, out, from, to) {
+function dashes(line, tile, mark, clearances, out, from, to, lateral = 0) {
   const rule = CENTRE[line.cls];
   const p = { x: 0, y: 0, z: 0, tx: 1, ty: 0 };
   const phase = hash(tile.x0 + line.cx, tile.y0 + line.cy) * rule.spacing;
@@ -143,7 +152,7 @@ function dashes(line, tile, mark, clearances, out, from, to) {
     along(line.points, s, p);
     const x = tile.x0 + p.x, y = tile.y0 + p.y;
     if (clearances.some(([cx, cy, r]) => (x - cx) * (x - cx) + (y - cy) * (y - cy) < r * r)) continue;
-    out.push(p.x, p.y, p.z + LIFT.dash, p.tx, p.ty, rule.length / 2, DASH_WIDTH / 2, mark);
+    out.push(p.x - p.ty * lateral, p.y + p.tx * lateral, p.z + LIFT.dash, p.tx, p.ty, rule.length / 2, DASH_WIDTH / 2, mark);
   }
 }
 
@@ -160,15 +169,81 @@ function zebra(line, s, tile, mark, clearances, out) {
   }
 }
 
+// a diamond standing on the road, turned 45 degrees to it: the warning that a crossing lies ahead
+function diamond(line, s, lateral, tile, mark, clearances, out) {
+  const p = { x: 0, y: 0, z: 0, tx: 1, ty: 0 };
+  along(line.points, s, p);
+  const x = tile.x0 + p.x, y = tile.y0 + p.y;
+  if (clearances.some(([cx, cy, r]) => (x - cx) * (x - cx) + (y - cy) * (y - cy) < r * r)) return;
+  const r = Math.SQRT1_2, tx = (p.tx - p.ty) * r, ty = (p.tx + p.ty) * r;   // the heading, a quarter turned
+  out.push(p.x - p.ty * lateral, p.y + p.tx * lateral, p.z + LIFT.diamond, tx, ty, DIAMOND_SIZE, DIAMOND_SIZE * 0.7, mark);
+}
+
+// the four diamonds each lane wears on the way up to a crossing, in every lane of every direction
+function diamonds(line, s, tile, mark, clearances, out, dir) {
+  const lanes = Math.max(1, Math.round(line.width / LANE_M));
+  for (let i = 0; i < 4; i++) {
+    const s2 = s + dir * (DIAMOND_AFTER + i * DIAMOND_STEP);
+    if (s2 < 2 || s2 > line.length - 2) continue;
+    for (let lane = 0; lane < lanes; lane++) {
+      const lateral = (dir > 0 ? -1 : 1) * line.width * (lane + 0.5) / lanes;   // this way's own lanes
+      diamond(line, s2, lateral, tile, mark, clearances, out);
+    }
+  }
+}
+
+// the green strip of a painted cycleway, just inside each edge line
+function bicycleStrips(line, mark, clearances, tile, out, from, to) {
+  if (!(line.kind & BICYCLE_BIT)) return;
+  for (const side of [-1, 1]) solid(line, from, to, side * (line.width - BICYCLE_IN - BICYCLE_WIDE), BICYCLE_WIDE, mark, LIFT.bike, out);
+}
+
+// the left-turn arrows of a junction arm, one in each direction's inner lane, the head bent towards the
+// middle of the road
+function turnArrows(line, s, dir, tile, mark, clearances, out) {
+  const p = { x: 0, y: 0, z: 0, tx: 1, ty: 0 };
+  const stem = s + dir * TURN_AFTER;
+  if (stem < 2 || stem > line.length - 2) return;
+  const lateral = -dir * (line.width / 2 - TURN_IN);   // the inner lane, nearest the middle line
+  paint(line, stem - dir * ARROW_STEM / 2, lateral, ARROW_STEM / 2, ARROW_HALF, mark, LIFT.turn, out);
+  along(line.points, stem, p);
+  const bend = Math.atan2(p.ty * dir, p.tx * dir) - dir * 0.9;    // the head, bent towards the middle
+  for (const wing of [0.55, -0.35]) {
+    const ang = bend + wing * (dir > 0 ? 1 : -1);
+    out.push(p.x - p.ty * lateral + Math.cos(ang) * ARROW_HEAD * 0.8, p.y + p.tx * lateral + Math.sin(ang) * ARROW_HEAD * 0.8, p.z + LIFT.turn, Math.cos(ang), Math.sin(ang), ARROW_HEAD, ARROW_HALF, mark);
+  }
+}
+
+// a zebra where the map itself says people cross (a crossing node standing on the street), with its stop
+// lines, its diamonds and its pads — the crossings the roads' own junctions do not explain
+function crossingPaint(line, s, tile, marks, clearances, out) {
+  const rule = CENTRE[line.cls];
+  zebra(line, s, tile, marks.white, clearances, out);
+  if (rule?.stops) {
+    for (const dir of [1, -1]) {
+      const far = s + dir * (ZEBRA_LENGTH / 2 + 0.4);
+      paint(line, far, 0, STOP_WIDTH / 2, line.width - EDGE_IN, marks.white, LIFT.stop, out);
+      diamonds(line, far + dir * 2.0, tile, marks.white, clearances, out, dir);
+    }
+  }
+  if (marks.tactile) {
+    const s0 = s - (ZEBRA_LENGTH / 2 + TACTILE_AFTER), s1 = s + (ZEBRA_LENGTH / 2 + TACTILE_AFTER);
+    solid(line, s0, s1, line.width + TACTILE_LIFT, 0.15, marks.tactile, LIFT.tactile, out);
+    solid(line, s0, s1, -(line.width + TACTILE_LIFT), 0.15, marks.tactile, LIFT.tactile, out);
+  }
+}
+
 // every crossing of two streets of the tile, worked out once and shared by every kind of paint that
 // lives at a crossing. -> [{ a, b, sa, sb, x, y }]: the two lines and, along each, where they meet.
 // Same-street parallels never meet; far-apart boxes never touch.
 export function crossings(streets) {
   const hit = [0, 0], found = [];
   const seen = new Set();
-  for (let i = 0; i < streets.length; i++) {
-    const a = streets[i];
-    for (let j = i + 1; j < streets.length; j++) {
+  // a big street and a lane meeting count too: the zebra goes on the big street only, the lane yields
+  const all = streets;
+  for (let i = 0; i < all.length; i++) {
+    const a = all[i];
+    for (let j = i + 1; j < all.length; j++) {
       const b = streets[j];
       const gap = Math.hypot(a.cx - b.cx, a.cy - b.cy);
       if (gap > a.reach + b.reach || gap < Math.min(a.width, b.width) * 1.5) continue;
@@ -181,7 +256,8 @@ export function crossings(streets) {
           if (seen.has(key)) continue;
           seen.add(key);
           const onA = project(a, hit[0], hit[1]), onB = project(b, hit[0], hit[1]);
-          found.push({ a, b, sa: onA.s, sb: onB.s, x: hit[0], y: hit[1] });
+          if (!CENTRE[a.cls]?.stops && !CENTRE[b.cls]?.stops) continue;
+          found.push({ a: CENTRE[a.cls]?.stops ? a : b, b: CENTRE[a.cls]?.stops ? b : a, sa: CENTRE[a.cls]?.stops ? onA.s : onB.s, sb: CENTRE[a.cls]?.stops ? onB.s : onA.s, x: hit[0], y: hit[1] });
         }
       }
     }
@@ -220,17 +296,20 @@ function runs(line, junctions) {
 // arrow further out, and the tactile pad that waits on the pavement beside it
 function junctionPaint(junction, tile, marks, clearances, out) {
   const { a, b, sa, sb } = junction;
+  const bothBig = CENTRE[a.cls]?.stops && CENTRE[b.cls]?.stops;   // a lane joining a big street: zebra only
   if (clearances.some(([cx, cy, r]) => (tile.x0 + junction.x - cx) * (tile.x0 + junction.x - cx) + (tile.y0 + junction.y - cy) * (tile.y0 + junction.y - cy) < r * r)) return;
   for (const [line, s, other] of [[a, sa, b], [b, sb, a]]) {
+    if (!CENTRE[line.cls]?.stops) continue;          // a lane meets its zebra only on the big street
     const rule = CENTRE[line.cls];
     for (const dir of [1, -1]) {
       const near = s + dir * (other.width + ZEBRA_FROM);           // the zebra's near edge
       if (near < 1 || near > line.length - 1) continue;
       zebra(line, near, tile, marks.white, clearances, out);
       const far = near + dir * ZEBRA_LENGTH;
-      if (rule?.stops) {
+      if (rule?.stops && bothBig) {
         // the stop line across the way, just past the zebra's far edge
         paint(line, far + dir * STOP_AFTER, 0, STOP_WIDTH / 2, line.width - EDGE_IN, marks.white, LIFT.stop, out);
+        if (rule.turns) turnArrows(line, near, dir, tile, marks.white, clearances, out);
         // the straight-ahead arrow on the way out, stem and two wings
         const stem = far + dir * ARROW_AFTER;
         if (stem > 2 && stem < line.length - 2) {
@@ -243,6 +322,7 @@ function junctionPaint(junction, tile, marks, clearances, out) {
             out.push(p.x + hx * ARROW_HEAD * 0.8, p.y + hy * ARROW_HEAD * 0.8, p.z + LIFT.arrow, hx, hy, ARROW_HEAD, ARROW_HALF, marks.white);
           }
         }
+        diamonds(line, far + dir * (ARROW_AFTER + DIAMOND_STEP * 4), tile, marks.white, clearances, out, dir);
       }
       // the tactile pads on both pavements: a strip each side of the crossing mouth
       if (marks.tactile) {
@@ -259,9 +339,11 @@ function junctionPaint(junction, tile, marks, clearances, out) {
 export function buildStripes(gl, tile, clearances, marks) {
   const out = [];
   const streets = (tile.paths || []).filter(line => CENTRE[line.cls]);
-  const junctions = crossings(streets);
+  const lanes = (tile.paths || []).filter(line => line.cls >= 5 && line.cls <= 8 && line.width >= 2.4);
+  const junctions = crossings(lanes);
   for (const line of streets) {
     const rule = CENTRE[line.cls];
+    bicycleStrips(line, marks.bike ?? marks.white, clearances, tile, out, 0, line.length);
     for (const [from, to] of runs(line, junctions)) {
       if (rule.spacing) dashes(line, tile, marks.white, clearances, out, from, to);
       else if (rule.double) {
@@ -275,8 +357,42 @@ export function buildStripes(gl, tile, clearances, marks) {
         solid(line, from, to, line.width - EDGE_IN, PAINT_WIDTH / 2, marks.white, LIFT.edge, out);
       }
     }
+    // 每个方向一条以上的车道时，车道之间的白色虚线：从量出的宽度均分车道，逐条 lateral 画
+    if (rule.lanes && line.width >= LANE_MIN_M) {
+      const lanes = Math.min(4, Math.round(line.width / LANE_M));
+      const gaps = gapsFor(line, junctions).sort((p, q) => p[0] - q[0]);
+      for (let lane = 1; lane < lanes; lane++) {
+        const lateral = line.width * lane / lanes;
+        let at = 0;
+        for (const [g0, g1] of gaps) {
+          if (g0 > at) dashes(line, tile, marks.white, clearances, out, at, Math.min(g0, line.length), lateral);
+          at = Math.max(at, g1);
+        }
+        dashes(line, tile, marks.white, clearances, out, at, line.length, lateral);
+      }
+    }
   }
   for (const junction of junctions) junctionPaint(junction, tile, marks, clearances, out);
+  // the crossings the map itself marks, away from the junctions' own
+  const nodes = tile.nodes || { x: [], y: [], kind: [], count: 0 };
+  const seen = new Set();
+  for (let k = 0; k < nodes.count; k++) {
+    if (nodes.kind[k] !== NODE_CROSSING) continue;
+    let best = null, bestD = 9;
+    for (const line of streets) {
+      const on = project(line, nodes.x[k], nodes.y[k]);
+      const dist = Math.hypot(on.x - nodes.x[k], on.y - nodes.y[k]);
+      if (dist < bestD) { bestD = dist; best = { line, on }; }
+    }
+    if (!best) continue;
+    const { line, on } = best;
+    const key = `${line.cx.toFixed(0)},${line.cy.toFixed(0)},${on.s.toFixed(0)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const nearAJunction = junctions.some(j => (j.a === line || j.b === line) && Math.abs((j.a === line ? j.sa : j.sb) - on.s) < 16);
+    if (nearAJunction || on.s < 4 || on.s > line.length - 4) continue;
+    crossingPaint(line, on.s, tile, marks, clearances, out);
+  }
   const count = out.length / 8;
   const mesh = count ? assemble(gl, [
     { data: QUAD, layout: [[0, 2]] },

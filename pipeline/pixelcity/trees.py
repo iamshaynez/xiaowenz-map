@@ -49,6 +49,7 @@ OSM_WOOD_M2 = 110.0         # one tree per this many square metres of OSM wood o
 LAWN_M2 = 550.0             # ... of lawn
 STREET_TREE_M = 8.5         # one street tree per this many metres of street, on each side
 STREET_SETBACK_M = 1.7      # between the kerb and the trunk
+AVENUE_BELT_M = 2.6         # a great avenue's second row of trees, this far deeper in the planted belt
 STREET_CLASSES = {ROAD_MAJOR: PLANE, ROAD_SECONDARY: PLANE, ROAD_MINOR: CAMPHOR}
 SHORE_TREE_M = 9.0          # one shore tree per this many metres of shore
 SHORE_SETBACK_M = 3.2       # between the water's edge and the trunk
@@ -166,7 +167,8 @@ def generate(ground_data, buildings, height, cover, bounds, rng, log=print, tea=
         groups.append(made)
         log(f"trees on OSM {ground.GROUND_COLOURS[cls]}: {len(made)}")
 
-    # ---- street trees: a row on each side of the quieter streets ----
+    # ---- street trees: a row on each side of the quieter streets, and on the great avenues a second,
+    # deeper row — the planted belt the great streets of a Chinese city wear
     xs, ys, kinds = [], [], []
     for line, cls, width in ground_data.roads:
         if cls not in STREET_CLASSES:
@@ -174,12 +176,14 @@ def generate(ground_data, buildings, height, cover, bounds, rng, log=print, tea=
         points, direction = _rows_along(line, STREET_TREE_M, 0.18, rng)
         if not len(points):
             continue
-        offset = width / 2 + STREET_SETBACK_M
-        for sign in (1, -1):
-            # sideways to the direction of the street
-            xs.append(points[:, 0] + sign * direction[:, 1] * offset)
-            ys.append(points[:, 1] - sign * direction[:, 0] * offset)
-            kinds.append(numpy.full(len(points), STREET_CLASSES[cls]))
+        setbacks = (STREET_SETBACK_M,) if cls != ROAD_MAJOR else (STREET_SETBACK_M, STREET_SETBACK_M + AVENUE_BELT_M)
+        for setback in setbacks:
+            offset = width / 2 + setback
+            for sign in (1, -1):
+                # sideways to the direction of the street
+                xs.append(points[:, 0] + sign * direction[:, 1] * offset)
+                ys.append(points[:, 1] - sign * direction[:, 0] * offset)
+                kinds.append(numpy.full(len(points), STREET_CLASSES[cls]))
     if xs:
         made = make(numpy.concatenate(xs), numpy.concatenate(ys), numpy.concatenate(kinds), STREETS)
         groups.append(made)

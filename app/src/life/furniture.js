@@ -402,7 +402,7 @@ function bikeRow(e, tile, colours, ax, ay, hx, hy, n) {
 
 // 景区步道的长椅与垃圾桶：游线沿线的歇脚处，隔五六十米一对
 function touristBenches(tile, colours, out) {
-  const ways = (tile.paths || []).filter(line => line.kind === STREET_TOURIST);
+  const ways = (tile.paths || []).filter(line => (line.kind & 3) === STREET_TOURIST);
   for (const line of ways) {
     const e = new Emitter(colours, tile, out);
     for (let k = 0; k * 55 < line.length - 8; k++) {
@@ -422,7 +422,7 @@ function touristBenches(tile, colours, out) {
 
 // 老街的灯：檐下一盏灯笼（夜里亮），街上隔三十五米一个摊位——白棚、两根柱、一只货箱
 function oldStreetFurniture(tile, colours, out, lit) {
-  const ways = (tile.paths || []).filter(line => line.kind === STREET_OLD);
+  const ways = (tile.paths || []).filter(line => (line.kind & 3) === STREET_OLD);
   for (const line of ways) {
     for (const side of [1, -1]) {
       const e = new Emitter(colours, tile, out), f = new Emitter(colours, tile, lit);
@@ -453,7 +453,7 @@ function oldStreetFurniture(tile, colours, out, lit) {
 
 // 小街巷的电杆与电线：一根杆、一道横担、两根跨档的线。商业街与老街不让电线杆——它们埋线
 function polesAndWires(tile, colours, out) {
-  const ways = (tile.paths || []).filter(line => (line.cls === 7 || line.cls === 8) && line.kind === STREET_NONE);
+  const ways = (tile.paths || []).filter(line => (line.cls === 7 || line.cls === 8) && (line.kind & 3) === STREET_NONE);
   for (const line of ways) {
     const e = new Emitter(colours, tile, out);
     for (const side of [1]) {                        // 杆只立一侧，线顺着它们跑
