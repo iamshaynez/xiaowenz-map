@@ -1364,3 +1364,183 @@ export function liberty(c, { height = 93, statue = 44, stars = 11 }) {
   k.box(copper, -4.6, 0, foot + statue * 0.44, 3.4, 2.2, 7.4);                           // the tablet in the left arm
   return k;
 }
+
+// ---- 东京的精细复刻（2026-12-02，你说"东京大幅度增加地标的精细度"）---------------------------------------
+
+// 东京塔，按真塔的形制重画：四根曲线内收的格构柱脚（国际橙与白漆相间），柱脚之间每段的横撑与斜拉
+// 交叉，150 米的主展望台是一座带白墙与玻璃带的建筑，250 米的特别展望台是一具六角小亭，顶上一根收分
+// 的天线到 333 米。
+export function tokyoTower(c, { height = 333, base = 80, waist = 125, cabin = 150, cabinW = 52, cabinH = 10, special = 250, antenna = 30 }) {
+  const k = new Kit();
+  const orange = k.part(c.orange, c.orange), white = k.part(c.white, c.white), dark = k.part(c.dark, c.dark, 5), metal = k.part(c.metal, c.metal);
+  const paint = i => (i % 5 === 3 ? white : orange);                    // 白漆的节间：每五段一道
+  const legR = z => {                                                   // 柱脚的包络：从 ±40 米收到主台下的 ±26
+    const t = Math.min(z / waist, 1);
+    return 26 + 14 * Math.pow(1 - t, 1.25);
+  };
+  const segs = 12, seg = waist / segs;
+  for (let i = 0; i < segs; i++) {
+    const z0 = i * seg, z1 = (i + 1) * seg, r0 = legR(z0), r1 = legR(z1);
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) {               // 四根格构柱，逐段内收
+      const px = sx * (r0 + r1) / 2, py = sy * (r0 + r1) / 2;
+      k.box(paint(i), px, py, z0, 2.4, 2.4, z1 - z0);
+    }
+    const r = Math.max(r0, r1);
+    for (const side of [-1, 1]) {                                       // 横撑：每段两道，十字两个方向
+      k.box(paint(i), 0, side * r, z1 - 1.1, r * 2, 1.2, 1.1);
+      k.box(paint(i), side * r, 0, z1 - 1.1, 1.2, r * 2, 1.1);
+      // 斜拉：这一段的两根对角横杆（X 的上半与下半，隔段换向）
+      const dir = i % 2 ? 1 : -1;
+      const a = [[-r * dir, side * r], [r * dir, side * r]];
+      k.quad(paint(i), [[a[0][0], a[0][1], z0 + 1], [a[1][0], a[1][1], z1 - 1], [a[1][0], a[1][1], z1 - 2.4], [a[0][0], a[0][1], z0 + 2.4]], 0, side);
+      const b = [[side * r, -r * dir], [side * r, r * dir]];
+      k.quad(paint(i), [[b[0][0], b[0][1], z0 + 1], [b[1][0], b[1][1], z1 - 1], [b[1][0], b[1][1], z1 - 2.4], [b[0][0], b[0][1], z0 + 2.4]], side, 0);
+    }
+  }
+  // 主展望台：145–155 米的一座建筑，白墙玻璃带，上下各一道橙箍
+  k.box(dark, 0, 0, cabin - cabinH / 2 - 4, cabinW * 0.92, cabinW * 0.92, 4);            // 台下的机械层
+  k.box(white, 0, 0, cabin - cabinH / 2, cabinW, cabinW, cabinH);                          // 展望台主体
+  k.box(dark, 0, 0, cabin - cabinH / 2 + 2.5, cabinW * 1.02, cabinW * 1.02, 3.5);         // 玻璃带
+  for (const side of [-1, 1]) {                                                            // 上下橙箍
+    k.box(orange, 0, 0, cabin - cabinH / 2 - 1.2, cabinW * 1.06, cabinW * 1.06, 1.2);
+    k.box(orange, 0, 0, cabin + cabinH / 2, cabinW * 1.06, cabinW * 1.06, 1.2);
+  }
+  // 主台到特别台的塔身：四根柱子收细
+  const zTopCabin = cabin + cabinH / 2 + 1.2;
+  const segs2 = 8, seg2 = (special - 6 - zTopCabin) / segs2;
+  for (let i = 0; i < segs2; i++) {
+    const z0 = zTopCabin + i * seg2, z1 = z0 + seg2;
+    const r0 = 24 - (24 - 9) * (i + 1) / segs2, r1 = 24 - (24 - 9) * (i + 2) / segs2;
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) k.box(orange, sx * (r0 + r1) / 2, sy * (r0 + r1) / 2, z0, 1.8, 1.8, z1 - z0);
+    const r = Math.max(r0, r1);
+    k.box(orange, 0, 0, z1 - 0.9, r * 2, r * 2, 0.9);
+    k.box(orange, 0, 0, z1 - 0.9, 1.1, r * 2, 0.9);
+    k.box(orange, 0, 0, z1 - 0.9, r * 2, 1.1, 0.9);
+  }
+  // 特别展望台：六角小亭
+  k.prism(white, 0, 0, special - 6, special - 2, 8.5, 6, Math.PI / 6);
+  k.box(dark, 0, 0, special - 4.6, 12, 12, 2.2);
+  k.prism(metal, 0, 0, special - 2, special - 1, 8.8, 6, Math.PI / 6);
+  // 天线：三节收分
+  k.prism(orange, 0, 0, special - 1, special + 24, 2.4, 8);
+  k.prism(white, 0, 0, special + 24, special + 52, 1.7, 8);
+  k.prism(orange, 0, 0, special + 52, height, 1.1, 8);
+  k.cap(metal, 0, 0, height, 1.1, 8);
+  return k;
+}
+
+// 东京晴空塔：三根沿"蒼弦"内收的柱脚（三角形断面，越往上越圆），350 米的天望甲板、450 米的天望回
+// 廊，顶上 134 米的广播天线。塔身是"Skytree White"的白，甲板的玻璃带夜里亮起来。
+export function skytree(c, { height = 634, base = 68, legs = 320, deck = 350, deckW = 45, deckH = 16, gallery = 450, galleryW = 26, antenna = 134 }) {
+  const k = new Kit();
+  const white = k.part(c.white, c.white), dark = k.part(c.dark, c.dark, 5), metal = k.part(c.metal, c.metal), blue = k.part(c.glass, c.glass, 5);
+  const legR = z => {                                                  // 三脚的包络：±34 收到 ±13，内收的弧
+    const t = Math.min(z / legs, 1);
+    return 13 + (base / 2 - 13) * Math.pow(1 - t, 1.35);
+  };
+  const segs = 14, seg = legs / segs;
+  const PHASE = -Math.PI / 2;                                          // 一只脚朝南
+  for (let i = 0; i < segs; i++) {
+    const z0 = i * seg, z1 = (i + 1) * seg, r0 = legR(z0), r1 = legR(z1);
+    for (let s = 0; s < 3; s++) {                                      // 三根柱脚，逐段内收
+      const a0 = PHASE + 2 * Math.PI * s / 3, a1 = PHASE + 2 * Math.PI * s / 3;
+      const px = Math.cos(a0) * (r0 + r1) / 2, py = Math.sin(a0) * (r0 + r1) / 2;
+      k.box(white, px, py, z0, 3.2 - 1.8 * i / segs, 3.2 - 1.8 * i / segs, z1 - z0, a1);
+    }
+    const r = Math.max(r0, r1);
+    k.ring(white, 0, 0, r - 2.2, z1 - 0.9, r, z1, 3, PHASE);           // 三角的横撑
+    k.ring(white, 0, 0, 0, z1 - 1.8, r - 2.2, z1 - 0.9, 3, PHASE);     // 与向心的一片斜拉
+  }
+  // 天望甲板：350 米，圆的五层，玻璃带在中间
+  k.prism(dark, 0, 0, deck - 1, deck, deckW / 2 + 1.5, 16);
+  k.prism(white, 0, 0, deck, deck + deckH, deckW / 2, 16);
+  k.prism(dark, 0, 0, deck + 5, deck + 8, deckW / 2 * 1.03, 16);       // 玻璃带
+  k.prism(white, 0, 0, deck + deckH, deck + deckH + 2, deckW / 2 * 1.04, 16);
+  // 甲板到回廊的塔身
+  const mid = deck + deckH + 2, span = gallery - 3 - mid;
+  k.prism(white, 0, 0, mid, mid + span, 12.5, 12, PHASE);
+  // 天望回廊：450 米，斜坡玻璃的环
+  k.prism(dark, 0, 0, gallery - 3, gallery + 12, galleryW / 2, 16);
+  k.prism(blue, 0, 0, gallery + 1, gallery + 9, galleryW / 2 * 1.05, 16);
+  k.prism(white, 0, 0, gallery + 12, gallery + 15, galleryW / 2 * 0.92, 16);
+  // 回廊以上的细身与天线（三节收分的广播塔）
+  k.prism(white, 0, 0, gallery + 15, height - antenna + 30, 9, 12, PHASE);
+  k.prism(white, 0, 0, height - antenna + 30, height - antenna + 74, 6.5, 12, PHASE);
+  k.prism(metal, 0, 0, height - antenna + 74, height - antenna + 96, 4.2, 8);
+  k.prism(metal, 0, 0, height - antenna + 96, height - 20, 2.6, 8);
+  k.prism(metal, 0, 0, height - 20, height, 1.4, 8);
+  k.cap(metal, 0, 0, height, 1.4, 8);
+  return k;
+}
+
+// ---- 涩谷十字路口（2026-12-02）-----------------------------------------------------------------------------
+
+// SHIBUYA SCRAMBLE SQUARE：十字路口东侧的 229.7 米玻璃塔，塔身的玻璃分带越往上越素，朝十字路口的
+// 西立面挂着 100 米高的整面大屏（夜里亮成一片），顶上是退去的冠与屋顶花园。轮廓按地图量出（69×60 米）。
+export function scrambleSquare(c, { width = 69, depth = 60, height = 229.7, podium = 40 }) {
+  const k = new Kit();
+  const glass = k.part(c.glass, c.glass, 5), dark = k.part(c.dark, c.dark, 5), screen = k.part(c.dark, c.dark, 5), crown = k.part(c.cream, c.dark, 5), metal = k.part(c.metal, c.metal);
+  const hw = width / 2, hd = depth / 2;
+  k.box(glass, 0, 0, 0, width, depth, podium);                              // 裙楼的商业玻璃
+  k.box(dark, 0, 0, podium, width * 0.96, depth * 0.94, 2);                 // 裙楼的檐
+  const shaftW = width * 0.78, shaftD = depth * 0.78, shaft = height - podium - 26;
+  k.box(glass, 0, 0, podium + 2, shaftW, shaftD, shaft);                    // 塔身
+  k.box(crown, 0, 0, podium + 2 + shaft, shaftW * 0.8, shaftD * 0.8, 12);   // 退去的冠
+  k.box(crown, 0, 0, podium + 2 + shaft + 12, shaftW * 0.6, shaftD * 0.6, 10);
+  k.box(metal, 0, 0, height - 3, shaftW * 0.34, shaftD * 0.34, 3);          // 屋顶设备与花园的框
+  // 朝十字路口的大屏：西立面（-x）上 100 米高的一面暗玻璃，夜里按玻璃带的格子亮起
+  const x = -width / 2 - 0.6, sy = 26, sz0 = 20, sz1 = 120;
+  k.quad(screen, [[x, -sy, sz0], [x, sy, sz0], [x, sy, sz1], [x, -sy, sz1]], -1, 0);
+  k.quad(screen, [[x + 0.8, -sy, sz0], [x + 0.8, sy, sz0], [x + 0.8, sy, sz1], [x + 0.8, -sy, sz1]], -1, 0);
+  return k;
+}
+
+// MAGNET by SHIBUYA109：十字路口西北角的倒圆锥——底座窄、越往上越宽，顶上一圈宽檐，面向路口的南
+// 立面挂着一面宽屏。轮廓按地图量出（底 25 米、顶 48 米、34.2 米高）。
+export function magnetCone(c, { height = 34.2, base = 24, top = 48 }) {
+  const k = new Kit();
+  const wall = k.part(c.silver, c.dark, 5), screen = k.part(c.dark, c.dark, 5), metal = k.part(c.metal, c.metal);
+  const steps = 4, rb = base / 2, rt = top / 2;
+  for (let i = 0; i < steps; i++) {                                          // 逐级外扩的倒锥
+    const z0 = height * i / steps, z1 = height * (i + 1) / steps;
+    const r0 = rb + (rt - rb) * i / steps, r1 = rb + (rt - rb) * (i + 1) / steps;
+    k.prism(wall, 0, 0, z0, z1 - 0.4, (r0 + r1) / 2, 16);
+    k.ring(wall, 0, 0, r1 - 0.5, z1, r1, z1 - 0.4, 16);
+  }
+  k.prism(metal, 0, 0, height, height + 1.2, rt, 16);                        // 顶檐
+  k.prism(wall, 0, 0, height + 1.2, height + 3, rt * 0.55, 16);              // 顶上的设备层
+  // 面向十字路口的宽屏：南立面（-y）上 22 米高的一面
+  const y = -rt - 0.5, sx = 20, sz0 = 8, sz1 = 30;
+  k.quad(screen, [[-sx, y, sz0], [sx, y, sz0], [sx, y, sz1], [-sx, y, sz1]], 0, -1);
+  return k;
+}
+
+// Shibuya 109：十字路口西南的银色圆筒（半径 23.6 米），顶上一圈冠部与屋顶平台，朝着路口的立面一道
+// 白色的竖向招牌带。轮廓按地图量出。
+export function shibuya109(c, { height = 33.6, radius = 23.6 }) {
+  const k = new Kit();
+  const wall = k.part(c.silver, c.dark, 5), white = k.part(c.white, c.white), dark = k.part(c.dark, c.dark, 5), metal = k.part(c.metal, c.metal);
+  k.prism(wall, 0, 0, 0, height - 3.4, radius, 20);
+  k.ring(dark, 0, 0, radius - 2, height - 3.4, radius, height - 3.4, 20);    // 顶层的玻璃带
+  k.prism(white, 0, 0, height - 3.4, height - 1.6, radius * 0.94, 20);       // 冠部的白圈
+  k.prism(metal, 0, 0, height - 1.6, height, radius * 0.7, 20);              // 屋顶平台的栏杆
+  k.box(dark, 0, 0, height, radius * 0.5, radius * 0.5, 2.4);                // 屋顶上的设备间
+  // 朝着路口的招牌带：白底一道，从地面通到顶
+  const y = -radius - 0.5;
+  k.quad(white, [[-3.5, y, 2], [3.5, y, 2], [3.5, y, height - 2], [-3.5, y, height - 2]], 0, -1);
+  k.quad(white, [[-3.5, y + 0.6, 2], [3.5, y + 0.6, 2], [3.5, y + 0.6, height - 2], [-3.5, y + 0.6, height - 2]], 0, -1);
+  return k;
+}
+
+// 忠犬八公像：涩谷站口的一尊小狗铜像——石座上一只坐着的狗，朝着它等了一生的方向。
+export function hachiko(c, { height = 1.7 }) {
+  const k = new Kit();
+  const stone = k.part(c.stone, c.stone), bronze = k.part(c.brown ? c.brown : c.dark, c.dark);
+  k.box(stone, 0, 0, 0, 1.3, 1.3, 0.55);                                     // 石座
+  k.box(bronze, 0, -0.05, 0.55, 0.75, 0.45, 0.62);                           // 坐着的身子
+  k.box(bronze, 0, 0.14, 1.17, 0.42, 0.38, 0.42);                            // 昂起的头
+  k.box(bronze, -0.16, 0.14, 1.5, 0.1, 0.12, 0.16);                          // 一只竖起的耳朵
+  k.box(bronze, 0.16, 0.14, 1.5, 0.1, 0.12, 0.16);
+  k.box(bronze, 0, -0.26, 0.55, 0.2, 0.3, 0.45);                             // 前腿
+  return k;
+}

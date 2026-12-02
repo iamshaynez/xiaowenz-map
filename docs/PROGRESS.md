@@ -256,3 +256,10 @@
 - [x] 已发布（2026-12-01）：dj release 1dea368f1480（1791 文件 895.8 MB br，全部为新）、ny release c2cbea985958（2455 文件 590.5 MB br，全部为新）、页面 Worker 7bc4bbbb（新套件在 models.js，先数据后页面）；`verify -- dj`、`verify -- ny` 对着线上全过（"像素东京 · 23区"/"像素纽约 · 五大区"、release、瓦片、零报错）。提交 e254962 已推 GitHub
 - [ ] 你看画面定口味（REVIEW-QUEUE 91–97）：水面格线、湾中浅斑、东京中高层质感、东京塔取景、渡轮船色、纽约褐石比例、两城树种
 
+## 东京地标精细复刻（2026-12-02，你指名的）
+
+- [x] 东京塔/晴空树专用套件（tokyoTower/skytree）：曲腿、斜拉、双展望台、收分天线，尺寸与漆色按真塔
+- [x] 涩谷十字路口：三栋签名楼逐栋量测手搭（scrambleSquare 229.7m 带整面大屏 / magnetCone 倒锥 / shibuya109 圆筒）+ 八公像真点；各自的 clearPoly 贴楼（路口斑马线保留）
+- [x] `view.pitch` 取景俯角机制（D108）用到涩谷/圣帕特里克/克莱斯勒/熨斗/东京站
+- [x] dj 重烘（1786 瓦，196 栋让位）、landmark-views 全绿（晴空树 63%、涩谷 97%、东京站 95%）、目检 out/scratch
+- [x] 已发布：dj release a1d8cfe4bfd6（复用 582 个未变瓦片）、页面 749775d9，verify 全过
