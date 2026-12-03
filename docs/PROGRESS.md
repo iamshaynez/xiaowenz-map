@@ -11,8 +11,10 @@
 - [x] **页面**：`landmarks/airports.js`（场面划线全套）、`models.js` airportTerminal/airportTower、`life/planes.js`（起降静置全套，lifeBoxes 现成 pitch）、city.js/main.js 接线（setAirports、drawStripes 场面划线、updateLife/drawLife/castShadows 飞机）。
 - [x] **条目**：六城 landmarks.json 加"空港"组：hz 萧山、cd 双流、sh 虹桥+浦东、bj 首都、dj 羽田、ny JFK+LGA+EWR——九场跑道编号全部 OSM 实名（首都 36R/01/36L、浦东五条、羽田四条含 04/22+05/23 改号史、LGA 交叉双跑道）。
 - [x] **扩框**：hz 东 120.4→120.47（萧山全境）、bj 北 40.06→40.117 东 116.60→116.623（首都全境）、sh 东 121.84→121.852（浦东东跑道）——烘焙瓦片网格只盖 bounds 本身、3 公里外扩只管数据提取（D110 暗坑一）。
-- [x] **验收**：npm test 142 项全绿（新 test_airport.py 12 项）；landmark-views 六城全绿（LINEAR 表加五座机场行、SEEN_SHARE_LEAST 给外白渡桥镂空桁架）；新 airports.cjs 六城全绿；浏览器套件待跑/已跑（见下）；目检 out/scratch/airport-look/。
-- [ ] **当前这一步：浏览器套件结果确认 → 提交推送 → 页面先发（新 models.js 套件在页面侧）→ 六城数据逐个 publish + verify → PROGRESS 收尾。**
+- [x] **验收**：npm test 142 项全绿（新 test_airport.py 12 项）；landmark-views 六城全绿（LINEAR 表加五座机场行、SEEN_SHARE_LEAST 给外白渡桥镂空桁架）；新 airports.cjs 六城全绿；浏览器套件 10/12（cities=统计 beacon 旧账、published=发布前旧账，发布后复跑全绿）；目检 out/scratch/airport-look/（萧山/双流/首都/羽田/JFK 全景+跑道号近景）。
+- [x] **已发布上线（2026-12-03）：**页面 `npm run deploy`（版本 ced88eca，先发——新 models.js 套件在页面侧，旧页面装配新城会抛错）；数据六城逐个 publish（hz 7640387233a7、cd d022a1f48a10、bj 35c993c0f9a8、sh 8b3a79c3c530、ny 474f18a1b41f、dj 93e5656a0883；brotli 后共约 2.5 GB 新上传）；`verify` 六城全过（release 逐一对应，"nothing to complain of"）；published.cjs 全过。线上 https://city.xiaowenz.com/{hz|sh|cd|bj|dj|ny} 即本轮样子，机场在每城菜单的"空港"组里。
+- [ ] **当前这一步：等你线上看过；下一轮候选口味题见 REVIEW-QUEUE。**
+
 
 **这之前的状态（2026-12-02）：差异化 M6–M10 四城发布上线、D105–D109 东京地标精细复刻与第五、六城，条目在提交信息里。**
 
