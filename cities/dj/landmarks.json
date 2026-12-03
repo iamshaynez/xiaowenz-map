@@ -4,7 +4,8 @@
   "湾岸",
   "下町",
   "山手",
-  "现代"
+  "现代",
+  "空港"
  ],
  "landmarks": [
   {
@@ -431,6 +432,47 @@
     ]
    },
    "note": "电器街：从战后黑市的真空管到今天的动漫楼，店招把中央通路的两侧挤成一道电光的峡谷。"
+  },
+  {
+   "title": "東京国際空港（羽田）",
+   "group": "空港",
+   "layer": "land",
+   "name": "東京国際空港",
+   "tag": [
+    "aeroway",
+    "aerodrome"
+   ],
+   "gen": "airport",
+   "view": {
+    "scale": 0.35
+   },
+   "note": "羽田：第1/第2/第3旅客ターミナル按真实轮廓搭起，四条跑道（16L/16R 两根主跑道与 05/23、04/22 两根斜跑道，海上 D 跑道在图上照原样）与滑行道编号线按图上画，机位真点停着飞机，起降循环各按跑道端头排队。",
+   "parts": [
+    {
+     "title": "第1ターミナル",
+     "layer": "buildings",
+     "name": "第1旅客ターミナル",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    },
+    {
+     "title": "第2ターミナル",
+     "layer": "buildings",
+     "name": "第2旅客ターミナル",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    },
+    {
+     "title": "第3ターミナル",
+     "layer": "buildings",
+     "name": "第3旅客ターミナル",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    }
+   ]
   }
  ]
 }

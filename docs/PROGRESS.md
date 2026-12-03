@@ -5,7 +5,16 @@
 
 ## 现在的状态
 
-**正在做差异化（M6–M9，2026-11-30 审计定论：惊艳差距不在道具密度，在数据利用率——决定与数字见 DECISIONS D100–D104）。四个里程碑一批做完，四城全量重烘，数据与页面都还没发线上：**
+**机场专项（D110，2026-12-03 完成，待发布）：全部六城九座机场单独刻画——管线量测（跑道编号/滑行道网/机位真点/塔台）、地面四新类（跑道/滑行道/机坪/机场草地）、页面手搭（航站楼按真实轮廓挤出+塔台）、场面标准划线（跑道号/钢琴键/中线/接地带/边线/滑行道黄线/机位框/停机坪 H）、飞机起降全套（滑出→对正→滑跑抬轮→爬升离场；进近→接地→减速→退场滑回；机位静置，确定性时刻表可冻结）。hz/bj/sh 三城扩框（萧山机场、首都机场全境、浦东东跑道入框），六城全量重烘。决定与教训见 DECISIONS D110。**
+
+- [x] **管线**：osm_extract 补收 aeroway 线/点层；新 `airport.py`（gen: airport）逐场量出 plan（跑道编号/滑行道图最短路/机位/塔台/航站楼 footprint+轮廓+clearPoly）；ground 四类 + 调色板尾追三色 + shader 类分支与 uGroundPal/SNOWED 扩容 29；trees 场内 500 米清树；water_from_cover 排除机场场内假水。
+- [x] **页面**：`landmarks/airports.js`（场面划线全套）、`models.js` airportTerminal/airportTower、`life/planes.js`（起降静置全套，lifeBoxes 现成 pitch）、city.js/main.js 接线（setAirports、drawStripes 场面划线、updateLife/drawLife/castShadows 飞机）。
+- [x] **条目**：六城 landmarks.json 加"空港"组：hz 萧山、cd 双流、sh 虹桥+浦东、bj 首都、dj 羽田、ny JFK+LGA+EWR——九场跑道编号全部 OSM 实名（首都 36R/01/36L、浦东五条、羽田四条含 04/22+05/23 改号史、LGA 交叉双跑道）。
+- [x] **扩框**：hz 东 120.4→120.47（萧山全境）、bj 北 40.06→40.117 东 116.60→116.623（首都全境）、sh 东 121.84→121.852（浦东东跑道）——烘焙瓦片网格只盖 bounds 本身、3 公里外扩只管数据提取（D110 暗坑一）。
+- [x] **验收**：npm test 142 项全绿（新 test_airport.py 12 项）；landmark-views 六城全绿（LINEAR 表加五座机场行、SEEN_SHARE_LEAST 给外白渡桥镂空桁架）；新 airports.cjs 六城全绿；浏览器套件待跑/已跑（见下）；目检 out/scratch/airport-look/。
+- [ ] **当前这一步：浏览器套件结果确认 → 提交推送 → 页面先发（新 models.js 套件在页面侧）→ 六城数据逐个 publish + verify → PROGRESS 收尾。**
+
+**这之前的状态（2026-12-02）：差异化 M6–M10 四城发布上线、D105–D109 东京地标精细复刻与第五、六城，条目在提交信息里。**
 
 - [x] **M6 店铺扩容**：管线新增 POI 类别表（十类，`osm_extract.POI_CATEGORIES`，NODE 段 category 字节语义扩展、布局不变）+ Overture Places 数据源（`pipeline/pixelcity/pois.py`，免 Key；坐标体检：到最近道路中位 15 米、无 GCJ 偏移）；`pois` 步挂进 build_all（提取→合并→…）；POI 进搜索（names.bin kind=7，品类名作 alt_name，同分候选按离镜头远近排——搜"咖啡"出就近咖啡馆）；页面 POI 招牌十色 + 每瓦上限 44→80 + 夜里灯箱。**杭州可搜店铺 1,952 家、上海 12,653 家（原来为 0）**。
 - [x] **M7 品牌扩表 24→94**：快餐/茶饮/超市/药店/银行/酒店/通信/影院/书店/数码/快递/汽车/运动/熟食/烘焙；Commons 有参考图的 39 家裁字标、没有的 48 家借品类通用字标（16 种像素图形，板色仍是品牌自己的）；对照表脚本 `out/scratch/brand-sheet.cjs` 逐个目检（抓错主体的 12 家强制走通用）；**BRND 段版本 4→5 让位**（mark 号=表序，两表对不上时整体不画，防"画错品牌"）；启动校验抛错→警告；hz 品牌店 409→1,357、sh 1,829→4,997。

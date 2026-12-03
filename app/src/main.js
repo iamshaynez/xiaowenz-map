@@ -182,6 +182,9 @@ async function boot() {
   renderer.landmarks = landmarks;
   renderer.groundAt = (x, y) => world.groundAt(x, y);
   renderer.roofAt = (x, y) => world.roofAt(x, y);
+  // the airports among them: their ground paint and their planes (a city whose landmarks are older than
+  // the airports came in has none, and the page works all the same)
+  renderer.setAirports(world, place);
   // the facilities (stadiums, wheels, stacks, spires — facilities.json): drawn with the landmarks'
   // own passes. Old data has none, and the page works all the same
   if (city.has('facilities.json')) {

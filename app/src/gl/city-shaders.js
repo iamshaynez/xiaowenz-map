@@ -188,12 +188,19 @@ void main() {
       if (hashAt(vPlace.xy * 0.7) > 0.985) level += 1.6;
     }
     level = floor(level);
-  } else if (vClass == 14.0) {
+  } else if (vClass == 14.0 || vClass == 28.0) {
     // grass: the mottled lawn of the reference, its clumps kept to a few pixels across at every zoom
-    float clumps = noiseAt(vPlace.xy * min(0.5, uTilt.z / 6.0)) * 1.15 - 0.08;
+    // (28 is an airfield's own: mown short, so its clumps stay gentler)
+    float clumps = noiseAt(vPlace.xy * min(0.5, uTilt.z / 6.0)) * (vClass == 28.0 ? 0.8 : 1.15) - 0.08;
     float specks = (hashAt(vec2(ip)) - 0.5) * 0.55 * clamp((uTilt.z - 1.5) / 2.0, 0.0, 1.0);
     float fine = (grainAt(vPlace.xy, 3.0, vSeed) - 0.5) * 1.1 * clamp((3.0 - uTilt.z) / 2.0, 0.0, 1.0);   // a grain of three pixels until specks take over
     level = floor((clumps + specks) * 4.2 + fine);
+  } else if (vClass >= 25.0 && vClass <= 27.0) {
+    // runway, taxiway, apron: the airfield's quiet asphalt and concrete, a shade of tone per thirty
+    // metres so the great slabs never read as one flat field — the paint the page lays over them is
+    // what names them
+    level = floor(3.0 - (vClass == 25.0 ? 0.45 : 0.0) + (noiseAt(vPlace.xy * 0.011) - 0.5) * 0.7
+      + grainAt(vPlace.xy, 7.0, vSeed) * 0.8 + (bayer - 0.5) * 0.5);
   } else if (vClass == 15.0) {
     // the floor of a wood: dark and dappled
     level = floor(1.9 + (noiseAt(vPlace.xy * min(0.3, uTilt.z / 9.0)) - 0.5) * 1.7 + (bayer - 0.5) * 0.8);

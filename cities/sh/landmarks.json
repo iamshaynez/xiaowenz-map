@@ -4,7 +4,8 @@
   "外滩",
   "沪西",
   "苏河北岸",
-  "浦东"
+  "浦东",
+  "空港"
  ],
  "landmarks": [
   {
@@ -336,6 +337,97 @@
     "scale": 0.35
    },
    "note": "2016 年开园，中国内地第一座迪士尼，奇幻童话城堡是全球最高的一座。"
+  },
+  {
+   "title": "上海虹桥国际机场",
+   "group": "空港",
+   "layer": "land",
+   "name": "上海虹桥国际机场",
+   "tag": [
+    "aeroway",
+    "aerodrome"
+   ],
+   "gen": "airport",
+   "view": {
+    "scale": 0.55
+   },
+   "note": "虹桥：T2 的曲面长楼与 T1 按真实轮廓搭起，18L/18R 双跑道与滑行道编号线按图上原样画，机位真点停着飞机，起降循环各按跑道端头排队。",
+   "parts": [
+    {
+     "title": "T2航站楼",
+     "layer": "buildings",
+     "name": "2号航站楼",
+     "kit": {
+      "model": "airportTerminal",
+      "roof": "wave"
+     }
+    },
+    {
+     "title": "T1航站楼",
+     "layer": "buildings",
+     "name": "1号航站楼",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    },
+    {
+     "title": "公务机楼",
+     "layer": "buildings",
+     "name": "虹桥公务机楼",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    }
+   ]
+  },
+  {
+   "title": "上海浦东国际机场",
+   "group": "空港",
+   "layer": "land",
+   "name": "上海浦东国际机场",
+   "tag": [
+    "aeroway",
+    "aerodrome"
+   ],
+   "gen": "airport",
+   "view": {
+    "scale": 0.3
+   },
+   "note": "浦东的门户：T1、T2 与 S1、S2 卫星厅按真实轮廓搭起，五条跑道（16L/16R/17L/17R/15/33 一族）与滑行道编号线按图上原样画，机位真点停着飞机，起降循环各按跑道端头排队。",
+   "parts": [
+    {
+     "title": "T1航站楼",
+     "layer": "buildings",
+     "name": "1号航站楼",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    },
+    {
+     "title": "T2航站楼",
+     "layer": "buildings",
+     "name": "2号航站楼",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    },
+    {
+     "title": "S1卫星厅",
+     "layer": "buildings",
+     "name": "S1卫星厅",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    },
+    {
+     "title": "S2卫星厅",
+     "layer": "buildings",
+     "name": "S2卫星厅",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    }
+   ]
   }
  ]
 }

@@ -3,7 +3,8 @@
  "groups": [
   "海港",
   "天际线",
-  "公园"
+  "公园",
+  "空港"
  ],
  "landmarks": [
   {
@@ -245,6 +246,164 @@
     "scale": 0.9
    },
    "note": "格林尼治村的大门：白石拱门后头是纽约大学的地盘，喷泉边棋摊和琴声各占一角，地底下还压着两百年的乱葬岗。"
+  },
+  {
+   "title": "约翰·F·肯尼迪国际机场",
+   "group": "空港",
+   "layer": "land",
+   "name": "John F. Kennedy International Airport",
+   "tag": [
+    "aeroway",
+    "aerodrome"
+   ],
+   "gen": "airport",
+   "view": {
+    "scale": 0.32,
+    "pitch": 0.9
+   },
+   "note": " JFK：环列的 T1/T4/T5/T7/T8 与在建的新 T1 按真实轮廓搭起，13R/31L（4.4 公里，美国最长的跑道之一）等四条跑道与滑行道编号线按图上画，机位真点停着飞机，起降循环各按跑道端头排队。",
+   "parts": [
+    {
+     "title": "Terminal 1",
+     "layer": "buildings",
+     "name": "Terminal 1",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    },
+    {
+     "title": "New Terminal 1",
+     "layer": "buildings",
+     "name": "New Terminal 1",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    },
+    {
+     "title": "Terminal 4",
+     "layer": "buildings",
+     "name": "Terminal 4",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    },
+    {
+     "title": "Terminal 5",
+     "layer": "buildings",
+     "name": "Terminal 5",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    },
+    {
+     "title": "Terminal 7",
+     "layer": "buildings",
+     "name": "Terminal 7",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    },
+    {
+     "title": "Terminal 8",
+     "layer": "buildings",
+     "name": "Terminal 8",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    }
+   ]
+  },
+  {
+   "title": "拉瓜迪亚机场",
+   "group": "空港",
+   "layer": "land",
+   "name": "LaGuardia Airport",
+   "tag": [
+    "aeroway",
+    "aerodrome"
+   ],
+   "gen": "airport",
+   "view": {
+    "scale": 0.45,
+    "pitch": 1.05
+   },
+   "note": "拉瓜迪亚：新 B 航站楼双廊与 1939 年的圆厅 Marine Air Terminal 按真实轮廓搭起，13/31 与 04/22 两条交叉跑道按图上画，机位真点停着飞机。",
+   "parts": [
+    {
+     "title": "Terminal A",
+     "layer": "buildings",
+     "name": "Terminal A",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    },
+    {
+     "title": "Marine Air Terminal",
+     "layer": "buildings",
+     "name": "Marine Air Terminal",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    },
+    {
+     "title": "Terminal B",
+     "layer": "buildings",
+     "name": "Terminal B",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    },
+    {
+     "title": "Terminal C",
+     "layer": "buildings",
+     "name": "Terminal C",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    }
+   ]
+  },
+  {
+   "title": "纽瓦克自由国际机场",
+   "group": "空港",
+   "layer": "land",
+   "name": "Newark Liberty International Airport",
+   "tag": [
+    "aeroway",
+    "aerodrome"
+   ],
+   "gen": "airport",
+   "view": {
+    "scale": 0.5,
+    "pitch": 0.95
+   },
+   "note": "纽瓦克：新的 A 航站楼与 B、C 按真实轮廓搭起，04L/04R 双跑道与 11/29 小跑道按图上画，机位真点停着飞机，起降循环各按跑道端头排队。",
+   "parts": [
+    {
+     "title": "Terminal A",
+     "layer": "buildings",
+     "name": "Terminal A",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    },
+    {
+     "title": "Terminal B",
+     "layer": "buildings",
+     "name": "Terminal B",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    },
+    {
+     "title": "Terminal C",
+     "layer": "buildings",
+     "name": "Terminal C",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    }
+   ]
   }
  ]
 }

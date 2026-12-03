@@ -4,7 +4,8 @@
   "皇城",
   "古都",
   "园林",
-  "现代"
+  "现代",
+  "空港"
  ],
  "landmarks": [
   {
@@ -460,6 +461,64 @@
     "scale": 0.8
    },
    "note": "西三环的四百零五米高塔，宫灯形的塔座托着露天瞭望台。"
+  },
+  {
+   "title": "北京首都国际机场",
+   "group": "空港",
+   "layer": "land",
+   "name": "北京首都国际机场",
+   "tag": [
+    "aeroway",
+    "aerodrome"
+   ],
+   "gen": "airport",
+   "view": {
+    "scale": 0.3
+   },
+   "note": "首都的门户：T3 与 T2 按地图的真实轮廓搭起，36R/01/36L 三条跑道与滑行道编号线按图上原样画，机位真点停着飞机，起降循环各按跑道端头排队。",
+   "parts": [
+    {
+     "title": "T3航站楼",
+     "layer": "buildings",
+     "name": "首都机场3号航站楼",
+     "kit": {
+      "model": "airportTerminal",
+      "roof": "wave"
+     }
+    },
+    {
+     "title": "T2航站楼",
+     "layer": "buildings",
+     "name": "首都机场2号航站楼",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    },
+    {
+     "title": "T2西卫星厅",
+     "layer": "buildings",
+     "name": "首都机场T2西区卫星厅",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    },
+    {
+     "title": "专机候机楼",
+     "layer": "buildings",
+     "name": "专机候机楼",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    },
+    {
+     "title": "公务机候机楼",
+     "layer": "buildings",
+     "name": "公务机候机楼",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    }
+   ]
   }
  ]
 }

@@ -4,7 +4,8 @@
   "西湖",
   "山水",
   "运河",
-  "现代"
+  "现代",
+  "空港"
  ],
  "landmarks": [
   {
@@ -764,6 +765,73 @@
     "scale": 0.8
    },
    "note": "之江板块的低密洋房住区：18 幢 6–11 层绕着中央庭园，2024 年建成。地图数据里还是空地，这一处按卫星图逐栋量出、整套补上。"
+  },
+  {
+   "title": "杭州萧山国际机场",
+   "group": "空港",
+   "layer": "land",
+   "name": "杭州萧山国际机场",
+   "tag": [
+    "aeroway",
+    "aerodrome"
+   ],
+   "gen": "airport",
+   "view": {
+    "scale": 0.5
+   },
+   "note": "钱塘江口的门户：四座航站楼按地图的真实轮廓搭起，T4 的波浪屋脊是新的主楼；三条跑道（06/24、07/25、08/26）与 401 条滑行道的 A/B/C 编号线按图上原样画，机位真点停着飞机，起降循环各按跑道端头排队。",
+   "parts": [
+    {
+     "title": "T4航站楼",
+     "layer": "buildings",
+     "name": "4号航站楼",
+     "kit": {
+      "model": "airportTerminal",
+      "roof": "wave"
+     }
+    },
+    {
+     "title": "T3航站楼",
+     "layer": "buildings",
+     "name": "3号航站楼",
+     "kit": {
+      "model": "airportTerminal",
+      "roof": "wave"
+     }
+    },
+    {
+     "title": "T2航站楼",
+     "layer": "buildings",
+     "name": "2号航站楼",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    },
+    {
+     "title": "T1航站楼",
+     "layer": "buildings",
+     "name": "1号航站楼",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    },
+    {
+     "title": "T1-T2连廊",
+     "layer": "buildings",
+     "name": "T1-T2连廊",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    },
+    {
+     "title": "T3-T4连廊",
+     "layer": "buildings",
+     "name": "T3-T4连廊",
+     "kit": {
+      "model": "airportTerminal"
+     }
+    }
+   ]
   }
  ]
 }

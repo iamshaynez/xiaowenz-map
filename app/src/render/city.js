@@ -12,7 +12,9 @@ import { LIFE_SHADERS } from '../gl/shaders-life.js';
 import { DEBUG_SHADERS } from '../gl/shaders-debug.js';
 import { brandTextures } from '../landmarks/brandmarks.js';
 import { Traffic, TRAFFIC_COLOURS } from '../life/traffic.js';
+import { Planes, PLANE_COLOURS } from '../life/planes.js';
 import { buildFurniture } from '../life/furniture.js';
+import { airportFields, buildFieldPaint, fieldOrigin } from '../landmarks/airports.js';
 import { assemble, BOX_SCALE, DISTRICT_SCALE, LIFE_SCALE, ROOF_SCALE, SHADOW_SCALE, TALLEST, TREE_SCALE, UNIT_BOX } from '../world/store.js';
 import { buildStripes } from '../world/streets.js';
 import { CityCamera } from '../gl/city-camera.js';
@@ -30,6 +32,8 @@ const SHADOW_SLACK_M = 0.05;             // how much nearer the sun something mu
 const CAR_SCALE = 1.2, PERSON_SCALE = 3.5, LAKE_BOAT_SCALE = 0.8;   // from these zooms up: cars, people, the lake's own boats
 const FACADE_SCALE = 1.5;              // from this zoom up what hangs on the walls is drawn (a balcony box is two pixels)
 const STRIPE_SCALE = 0.55;             // from this zoom up the streets wear their markings (a pixel is under 2 m)
+const FIELD_PAINT_SCALE = 0.22;        // from this zoom up the airfields wear theirs (a 12 m runway number is four pixels)
+const QUAD = new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]);   // the corner of a unit quad
 const PROPS_SCALE = 1.1;               // from this zoom up the street furniture stands up (a signal box is three pixels tall)
 const BRAND_SCALE = 0.8;               // from this zoom up a brand's flag is drawn (a pixel is 1.25 m), logo and all
 const BRAND_UNIT = 6;                  // the atlas texture's own unit (FIRST_FREE_UNIT and up are handed out per draw)
@@ -58,6 +62,11 @@ export class CityRenderer extends StyleRenderer {
     this.traffic = new Traffic();
     this.lifeMesh = this.lifeMeshOf(this.traffic.boxes);
     this.folkMesh = this.lifeMeshOf(this.traffic.folks);
+    // what flies: the airports' planes, one instance buffer of their own, filled afresh every frame
+    this.planes = new Planes();
+    this.planeMesh = this.lifeMeshOf(this.planes.boxes);
+    this.airports = [];
+    this.fieldPaint = [];
     this.shadowMap = depth24(gl, SHADOW_SIZE, SHADOW_SIZE);
     this.shadowFbo = framebuffer(gl, [], this.shadowMap);
     this.shadowOn = 0;
@@ -93,6 +102,15 @@ export class CityRenderer extends StyleRenderer {
     ]);
   }
 
+  // the airports the page flies: their paint (the field's own markings) and their planes. The rows came
+  // with landmarks.json; the paint is worked out here the first time it is drawn, the ground under each
+  // bar sampled from the tiles as they are
+  setAirports(world, place) {
+    this.airports = airportFields(this.landmarks);
+    this.planes.setAirports(this.airports, world, PLANE_COLOURS.map(place));
+    this.fieldPaint = this.airports.map(row => ({ row, origin: fieldOrigin(row.plan), mesh: null, count: 0 }));
+  }
+
   // an empty shadow mask: a single black texel; it also stands in for textures a shader does not read
   blackTexture() {
     const { gl } = this;
@@ -107,7 +125,7 @@ export class CityRenderer extends StyleRenderer {
   // What the baked data refers to by name or by number: the palette index behind every ground class,
   // tree species and tone of the overview. `place` is a colour name -> palette index.
   setLook(index, place) {
-    this.groundPal = new Array(25).fill(0);
+    this.groundPal = new Array(29).fill(0);
     for (const [id, info] of Object.entries(index.groundClasses)) this.groundPal[Number(id)] = place(info.colour);
     this.species = Object.keys(index.treeSpecies).sort((a, b) => a - b).map(id => place(index.treeSpecies[id].name));
     this.bark = place('bark');
@@ -643,6 +661,24 @@ export class CityRenderer extends StyleRenderer {
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, tile.stripes.count);
       drawn += tile.stripes.count;
     }
+    // the airfields' own paint: runway numbers, piano keys, centre dashes, the taxiways' yellow — from
+    // the plan the bake measured, worked out once per field and kept (landmarks/airports.js)
+    if (city.scale >= FIELD_PAINT_SCALE) for (const field of this.fieldPaint) {
+      if (!field.mesh) {
+        const data = buildFieldPaint(field.row.plan, this.groundAt ?? (() => 0), { white: this.mark, yellow: this.markYellow });
+        field.count = data.length / 8;
+        field.mesh = field.count ? assemble(gl, [
+          { data: QUAD, layout: [[0, 2]] },
+          { data, stride: 32, layout: [[1, 4, gl.FLOAT, 0], [2, 4, gl.FLOAT, 16]], divisor: 1 },
+        ]) : null;
+        if (!field.mesh) continue;
+      }
+      if (!field.count) continue;
+      stripes.set('uOffset', [field.origin[0] - city.x, field.origin[1] - city.y]);
+      gl.bindVertexArray(field.mesh.vao);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, field.count);
+      drawn += field.count;
+    }
     gl.bindVertexArray(null);
     this.drawn.stripes = drawn;
   }
@@ -803,6 +839,13 @@ export class CityRenderer extends StyleRenderer {
       gl.bindVertexArray(this.lifeMesh.vao);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, this.traffic.count);
     }
+    if (withLife && this.planes.count) {                 // the airliners shade the aprons as anything else
+      const life = this.programs.shadowLife.use();
+      this.applyCamera(life, { shadowMap: false });
+      life.set('uOffset', [0, 0]);
+      gl.bindVertexArray(this.planeMesh.vao);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, this.planes.count);
+    }
     // 街具与立面件也接影：交通灯、候车亭、阳台和树一样，在太阳的画里占一个位置
     if (withLife && (this.walkActive() || city.scale >= PROPS_SCALE)) {
       const props = this.programs.shadowLife.use();
@@ -840,6 +883,7 @@ export class CityRenderer extends StyleRenderer {
           lamps: city.scale >= 1.1, heads: this.night > 0.4 && city.scale >= 0.4, lit: this.night > 0.4, rain: this.rain > 0.5 };
     this.drawn.life = this.traffic.place(tiles, this.time, city, { W, H, scale: city.scale }, which, this.trafficColours);
     if (walking) this.walk.place(this.traffic, this.trafficColours);   // the player walks among them
+    this.planes.place(city, this.time, { scale: city.scale });          // the airliners of the airports in view
     this.lampHeads = this.traffic.lampHeads;                           // for the pools of light the lamps cast
     this.lampCount = this.traffic.lampCount;
     // what the water answers at night: the lamps near the camera, then the beacons of the towers
@@ -854,12 +898,18 @@ export class CityRenderer extends StyleRenderer {
       this.lights.set([b[0] - city.x, b[1] - city.y, b[2], 3.3], lights * 4);
       lights++;
     }
+    if (this.night > 0.4) for (let k = 0; k + 2 < this.planes.nightLights.length && lights < 72; k += 3) {
+      this.lights.set([this.planes.nightLights[k] - city.x, this.planes.nightLights[k + 1] - city.y, this.planes.nightLights[k + 2], 5.1], lights * 4);
+      lights++;
+    }
     this.lightCount = this.night > 0.4 ? lights : 0;
     const { count, people, boxes, folks } = this.traffic;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.lifeMesh.buffers[1]);
     gl.bufferData(gl.ARRAY_BUFFER, count ? boxes.subarray(0, count * RECORD) : new Float32Array(0), gl.DYNAMIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.folkMesh.buffers[1]);
     gl.bufferData(gl.ARRAY_BUFFER, people ? folks.subarray(0, people * RECORD) : new Float32Array(0), gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.planeMesh.buffers[1]);
+    gl.bufferData(gl.ARRAY_BUFFER, this.planes.count ? this.planes.boxes.subarray(0, this.planes.count * RECORD) : new Float32Array(0), gl.DYNAMIC_DRAW);
   }
 
   drawLife() {
@@ -867,7 +917,7 @@ export class CityRenderer extends StyleRenderer {
     const boxes = this.programs.lifeBoxes.use();
     this.applyCamera(boxes);
     boxes.set('uWindow', this.window).set('uOffset', [0, 0]).set('uTime', this.time);   // 街具刚用过 uOffset：车和人带的是世界米
-    for (const [mesh, count] of [[this.lifeMesh, this.traffic.count], [this.folkMesh, this.traffic.people]]) {
+    for (const [mesh, count] of [[this.lifeMesh, this.traffic.count], [this.folkMesh, this.traffic.people], [this.planeMesh, this.planes.count]]) {
       if (!count) continue;
       gl.bindVertexArray(mesh.vao);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, count);

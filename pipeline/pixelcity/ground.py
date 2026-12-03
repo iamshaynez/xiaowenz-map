@@ -24,9 +24,10 @@ ROAD_MAJOR, ROAD_SECONDARY, ROAD_MINOR, ROAD_SERVICE, ROAD_PEDESTRIAN, PATH = 5,
 RAIL, WALL, SIDEWALK = 11, 12, 13
 GRASS, FOREST, FARMLAND, YARD, SAND, ROCK, WETLAND, PITCH, URBAN, CEMETERY = 14, 15, 16, 17, 18, 19, 20, 21, 22, 23
 TEA = 24                    # only ever comes from the land-cover map in the tea hills; no polygon of OSM has it
+RUNWAY, TAXIWAY, APRON, AERODROME = 25, 26, 27, 28    # the airfield: strips, concrete, and the field's mown grass
 WATER_CLASSES = (WATER_LAKE, WATER_RIVER, WATER_CANAL, WATER_POND)
 ROAD_CLASSES = (ROAD_MAJOR, ROAD_SECONDARY, ROAD_MINOR, ROAD_SERVICE, ROAD_PEDESTRIAN, PATH, SIDEWALK)
-LAND_CLASSES = (FOREST, TEA, FARMLAND, GRASS, CEMETERY, PITCH, WETLAND, SAND, ROCK, YARD, URBAN)   # specific first
+LAND_CLASSES = (RUNWAY, TAXIWAY, APRON, AERODROME, FOREST, TEA, FARMLAND, GRASS, CEMETERY, PITCH, WETLAND, SAND, ROCK, YARD, URBAN)   # specific first
 
 # the base colour of each class, by name in the central palette
 GROUND_COLOURS = {
@@ -35,9 +36,11 @@ GROUND_COLOURS = {
     ROAD_PEDESTRIAN: "paving", PATH: "gravel", RAIL: "rail", WALL: "concrete_grey", SIDEWALK: "sidewalk",
     GRASS: "grass", FOREST: "forest_floor", FARMLAND: "farmland", YARD: "yard", SAND: "sand", ROCK: "rock",
     WETLAND: "wetland", PITCH: "pitch", URBAN: "urban_ground", CEMETERY: "grass_dry", TEA: "tea",
+    RUNWAY: "runway_asphalt", TAXIWAY: "taxiway_asphalt", APRON: "apron_concrete", AERODROME: "grass",
 }
 # how far each class floats above the terrain, in metres; what floats higher is drawn over what is lower
 LIFT = {URBAN: 0.02, GRASS: 0.03, FOREST: 0.03, FARMLAND: 0.03, YARD: 0.03, SAND: 0.03, ROCK: 0.03, WETLAND: 0.03, CEMETERY: 0.03, TEA: 0.03,
+        AERODROME: 0.031, APRON: 0.033, RUNWAY: 0.035, TAXIWAY: 0.037,
         PITCH: 0.04, SIDEWALK: 0.17, PATH: 0.066, ROAD_PEDESTRIAN: 0.068, ROAD_SERVICE: 0.070, ROAD_MINOR: 0.072,
         ROAD_SECONDARY: 0.076, ROAD_MAJOR: 0.080, RAIL: 0.09, WALL: 0.0,
         WATER_LAKE: 0.10, WATER_RIVER: 0.10, WATER_CANAL: 0.10, WATER_POND: 0.10}
@@ -70,6 +73,21 @@ PIECE_M = 40.0          # polygons are cut to this size before triangulation
 SIMPLIFY_M = 0.4        # outlines are simplified to this before they are triangulated
 TILE_MARGIN_M = 60.0    # ground within this far of a tile is drawn with the tile, so that neighbours meet
 KEEP_M = 2000.0         # ground this far outside the region is kept, so that the edge of the island has some
+RUNWAY_WIDTH_M = 45.0   # a runway mapped as a centreline is this wide when the map does not say
+TAXIWAY_WIDTH_M = 30.0  # and a taxiway this wide
+TAXIWAY_MAX_M = 60.0    # no strip is wider than this: a width tag that says more is a mapping slip
+
+
+def _metres(said):
+    """-> a width in metres from a tag like '60', '60m' or '60 m', or None when there is no number in it."""
+    if not said:
+        return None
+    digits = "".join(ch for ch in str(said) if ch.isdigit() or ch == ".")
+    try:
+        value = float(digits)
+    except ValueError:
+        return None
+    return value if 2.0 <= value <= 200.0 else None
 
 
 def _layer(tags):
@@ -154,6 +172,15 @@ def water_class(tags, area, rivers=()):
 def land_class(tags):
     """The ground class of a land polygon, or None where it should not be drawn (an island, for instance)."""
     use, natural, leisure, amenity = tags.get("landuse"), tags.get("natural"), tags.get("leisure"), tags.get("amenity")
+    aeroway = tags.get("aeroway")
+    if aeroway == "runway":
+        return RUNWAY
+    if aeroway == "taxiway":
+        return TAXIWAY
+    if aeroway == "apron":
+        return APRON
+    if aeroway == "aerodrome":
+        return AERODROME                     # the field's own grass: mown, and never planted with trees
     if natural == "wood" or use == "forest" or leisure == "nature_reserve" or tags.get("boundary") in ("protected_area", "national_park"):
         return FOREST
     if natural == "wetland":
@@ -346,6 +373,18 @@ def prepare(osm, bounds, rivers=(), log=print):
     # ---- land cover: the specific kinds are cut out of the generic ones ----
     kinds = {}
     sites = []
+    # the airfield's strips mapped as centrelines: widened to their width, they take the runway and
+    # taxiway classes like their own polygons do (a width of the map's own when it says one)
+    for geom, tags in getattr(osm, "aeroway_lines", ()):
+        aeroway = tags.get("aeroway")
+        if aeroway not in ("runway", "taxiway") or geom.length < 40:
+            continue
+        strip = geom.intersection(keep)
+        if strip.is_empty:
+            continue
+        width = _metres(tags.get("width")) or (RUNWAY_WIDTH_M if aeroway == "runway" else TAXIWAY_WIDTH_M)
+        kinds.setdefault(RUNWAY if aeroway == "runway" else TAXIWAY, []).append(
+            strip.buffer(min(width, TAXIWAY_MAX_M) / 2, quad_segs=3))
     for geom, tags in osm.land:
         cls = land_class(tags)
         # 工地另记一份：页面在它四周围挡、当中立塔吊——画在真实的地上，不靠猜
@@ -374,11 +413,12 @@ def prepare(osm, bounds, rivers=(), log=print):
 
 
 # --- on the terrain ---------------------------------------------------------------------------------------------
-def water_from_cover(g, cover, buildings=(), log=print):
+def water_from_cover(g, cover, buildings=(), airfields=(), log=print):
     """Ponds and channels the map does not have but the satellite land cover shows: its water cells, joined
     row by row, with the corners taken off, laid over the land as ponds. Only what lies outside the mapped
     water is added, and a cell that holds a building is not water: in dense quarters the satellite map takes
-    dark roofs for water. -> how many patches."""
+    dark roofs for water. Nor is a cell of an airfield's field: the mown grass between the runways reads as
+    wetland to the satellite. -> how many patches."""
     from .landcover import WATER
     classes, x0, y0, step = cover
     wet = classes == WATER
@@ -398,6 +438,17 @@ def water_from_cover(g, cover, buildings=(), log=print):
         within = numpy.arange(int(counts.sum())) - numpy.repeat(numpy.cumsum(counts) - counts, counts)
         widths = numpy.repeat(widths, counts)
         wet[numpy.repeat(r0, counts) + within // widths, numpy.repeat(c0, counts) + within % widths] = False
+    field_parts = [p for cls in (RUNWAY, TAXIWAY, APRON, AERODROME) for p in getattr(g, "parts", {}).get(cls, [])]
+    if field_parts:
+        field = _union(field_parts)
+        rows_n, cols_n = classes.shape
+        north_g = y0 + rows_n * step
+        rr, cc = numpy.nonzero(wet)
+        cx = x0 + (cc + 0.5) * step
+        cy = north_g - (rr + 0.5) * step
+        on_field = shapely.contains_xy(field, cx, cy)
+        if on_field.any():
+            wet[rr[on_field], cc[on_field]] = False
     rows, cols = numpy.nonzero(wet)
     if not len(rows):
         return 0

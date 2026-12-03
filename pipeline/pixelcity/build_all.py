@@ -76,7 +76,8 @@ def step_ground(city, log):
     cover = landcover.load(city.work / "landcover.npz")
     with open(city.work / "buildings.pkl", "rb") as f:
         footprints = [b["geom"] for b in pickle.load(f)]
-    log(f"water the map lacks, from the satellite map: {ground.water_from_cover(data, cover, footprints)} patches")
+    fields = [p for cls in (ground.RUNWAY, ground.TAXIWAY, ground.APRON, ground.AERODROME) for p in data.parts.get(cls, [])]
+    log(f"water the map lacks, from the satellite map: {ground.water_from_cover(data, cover, footprints, fields)} patches")
     data.save(city.work / "ground.pkl")
 
 

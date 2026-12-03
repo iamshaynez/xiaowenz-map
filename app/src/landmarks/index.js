@@ -12,7 +12,8 @@ const BED = { archBridge: 0, trussBridge: 0, corridorBridge: 0, residentialCourt
   cityGate: 0.3, arrowTower: 0.3, flagpole: 0.2, statueFigure: 0.2,
   latticeTower: 1.0, suspensionBridge: 0, torii: 0.3, templeGate: 0.5, templeHall: 0.5, marunouchiStation: 0.5,
   chrysler: 1.0, oneWtc: 1.0, wedgeBuilding: 0.3, liberty: 0.3,
-  tokyoTower: 1.0, skytree: 1.0, scrambleSquare: 1.0, magnetCone: 0.5, shibuya109: 0.5, hachiko: 0.2 };
+  tokyoTower: 1.0, skytree: 1.0, scrambleSquare: 1.0, magnetCone: 0.5, shibuya109: 0.5, hachiko: 0.2,
+  airportTerminal: 0.4, airportTower: 0.4 };
 const ROLES = { stone: 'stone_pale', tile: 'tile_dark', wall: 'whitewash_aged', wood: 'wood_dark', metal: 'metal_pale', red: 'temple_red', path: 'paving',
   steel: 'metal_dark', deck: 'rail', concrete: 'concrete_pale', white: 'panel_white', grass: 'pitch', glass: 'glass_blue', rose: 'plaster_rose',
   brick: 'brick_red', cream: 'plaster_cream', gold: 'gild', grey: 'concrete_grey', silver: 'metal_pale', dark: 'window_dark',

@@ -22,6 +22,8 @@ from shapely.strtree import STRtree
 
 from . import compact, ground
 from .ground import (
+    AERODROME,
+    APRON,
     FOREST,
     GRASS,
     PATH,
@@ -30,6 +32,8 @@ from .ground import (
     ROAD_PEDESTRIAN,
     ROAD_SECONDARY,
     ROAD_SERVICE,
+    RUNWAY,
+    TAXIWAY,
     WATER_LAKE,
 )
 from .landcover import TREE, class_at
@@ -38,6 +42,7 @@ CAMPHOR, WILLOW, PLANE, PINE, BAMBOO, BLOSSOM = range(6)
 SPECIES_NAMES = {CAMPHOR: "camphor", WILLOW: "willow", PLANE: "plane", PINE: "pine", BAMBOO: "bamboo", BLOSSOM: "blossom"}
 KIND_NAMES = {0: "woods", 1: "lawns", 2: "streets", 3: "shores"}
 WOODS, LAWNS, STREETS, SHORES = range(4)
+FIELD_CLEAR_M = 500.0               # how far around an airfield's strips stays clear of trees: the terminals' groves are in that band, and no wood belongs there
 RECORD = numpy.dtype([("x", "<f4"), ("y", "<f4"), ("z", "<f4"), ("species", "u1"), ("size", "u1"), ("seed", "u1"), ("kind", "u1")])   # 16 bytes
 
 CROWN_RADIUS_M = {CAMPHOR: (3.8, 5.6), WILLOW: (3.6, 5.0), PLANE: (3.8, 5.8), PINE: (2.6, 3.8), BAMBOO: (2.0, 3.0), BLOSSOM: (2.4, 3.4)}
@@ -226,6 +231,16 @@ def generate(ground_data, buildings, height, cover, bounds, rng, log=print, tea=
         log(f"shore trees: {len(made)}")
 
     trees = numpy.concatenate(groups) if groups else numpy.zeros(0, dtype=RECORD)
+    # an airfield keeps its field clear, whatever kind of tree the rule was that put one there: the
+    # satellite reads the mown grass as woods, the map draws grass between the runways, and its service
+    # roads wear rows of street trees — none of it belongs on the strips. The strips' own union, a
+    # furlong out, covers the field even where the aerodrome polygon stops short of it
+    field_parts = [p for cls in (RUNWAY, TAXIWAY, APRON, AERODROME) for p in ground_data.parts.get(cls, [])]
+    if field_parts:
+        field = shapely.union_all(field_parts).buffer(FIELD_CLEAR_M)
+        keep = ~shapely.contains_xy(field, trees["x"], trees["y"])
+        if (~keep).any():
+            trees = trees[keep]
     return trees[numpy.lexsort((trees["y"], trees["x"]))]
 
 

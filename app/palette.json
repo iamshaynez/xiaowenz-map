@@ -490,6 +490,21 @@
    110,
    152,
    132
+  ],
+  "runway_asphalt": [
+   84,
+   82,
+   86
+  ],
+  "taxiway_asphalt": [
+   108,
+   106,
+   108
+  ],
+  "apron_concrete": [
+   172,
+   170,
+   162
   ]
  },
  "seasons": {

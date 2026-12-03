@@ -164,7 +164,7 @@ export const GROUND_GLSL = /* glsl */`
 const int WATER_LAKE = 1, WATER_RIVER = 2, WATER_CANAL = 3, WATER_POND = 4;
 const int ROAD_MAJOR = 5, ROAD_MINOR = 7, ROAD_PEDESTRIAN = 9, PATH = 10, WALL = 12, SIDEWALK = 13;
 const int GRASS = 14, FOREST = 15, FARMLAND = 16, YARD = 17, URBAN = 22, TEA = 24;
-uniform int uGroundPal[25];   // the palette index of each ground class
+uniform int uGroundPal[29];   // the palette index of each ground class
 uniform float uTime;          // seconds; tests freeze it
 uniform float uRain;          // 0 clear, 1 raining: the carriageway darkens and glints
 `;
@@ -214,7 +214,7 @@ vec3 inShade(vec3 color) { return floor(color * 255.0 * uShadeTint) / 255.0; }
 export const SEASON = /* glsl */`
 uniform float uSnow;          // 1 where snow lies
 uniform int uSnowIndex;       // the palette index of snow
-const float SNOWED[25] = float[25](0.0, 0.0, 0.0, 0.0, 0.0, 0.25, 0.25, 0.3, 0.3, 0.6, 0.7, 0.15, 0.2, 0.65, 0.94, 0.6, 0.96, 0.8, 0.96, 0.85, 0.96, 0.9, 0.6, 0.96, 0.0);
+const float SNOWED[29] = float[29](0.0, 0.0, 0.0, 0.0, 0.0, 0.25, 0.25, 0.3, 0.3, 0.6, 0.7, 0.15, 0.2, 0.65, 0.94, 0.6, 0.96, 0.8, 0.96, 0.85, 0.96, 0.9, 0.6, 0.96, 0.0, 0.85, 0.85, 0.8, 0.94);
 // The noise breaks the edge of the snow into patches; it must not put snow where none lies at all (the
 // water), so a cover of nothing stays nothing.
 bool snowed(float cover, vec2 world, ivec2 pixel) {

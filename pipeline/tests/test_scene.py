@@ -29,13 +29,15 @@ class RegionShapeTest(unittest.TestCase):
         """In the shape's own frame the region must be the rectangle it is on the globe."""
         shape = CITY.shape()
         half_w, half_h = shape["halfWidth"], shape["halfHeight"]
+        # the meridians converge as the square of the span (some 60 m over 40 km at Hangzhou's latitude,
+        # more now that the region reaches east to the airport): the slack grows with it
+        slack = 100 * (half_w / 20000.0) ** 2
         for x, y in CITY.corners():
             dx, dy = x - shape["cx"], y - shape["cy"]
             local_x = dx * shape["cos"] + dy * shape["sin"]
             local_y = -dx * shape["sin"] + dy * shape["cos"]
-            # the meridians converge over 40 km, so the far edge is some 60 m shorter than the near one
-            self.assertAlmostEqual(abs(local_x), half_w, delta=100)
-            self.assertAlmostEqual(abs(local_y), half_h, delta=100)
+            self.assertAlmostEqual(abs(local_x), half_w, delta=slack)
+            self.assertAlmostEqual(abs(local_y), half_h, delta=slack)
 
     def test_the_shape_is_turned_from_the_grid(self):
         """The bounding box is wider than the region by what the turn adds; the app used to take the box for the outline."""

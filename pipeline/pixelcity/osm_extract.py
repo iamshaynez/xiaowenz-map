@@ -25,12 +25,15 @@ from .sources import ensure, osm_files
 # Tags worth carrying along for every kind of object.
 NAME_TAGS = ("name", "name:en", "name:zh", "alt_name", "old_name", "official_name", "wikidata", "wikipedia")
 BUILDING_TAGS = ("building", "building:part", "height", "building:levels", "min_height", "layer", "amenity", "shop", "tourism", "historic", "religion",
-                 "office", "start_date", "architect", "building:colour", "building:material", "roof:shape", "roof:colour", "addr:street", "addr:housenumber")
+                 "office", "start_date", "architect", "building:colour", "building:material", "roof:shape", "roof:colour", "addr:street", "addr:housenumber",
+                 "aeroway")
 ROAD_TAGS = ("highway", "bridge", "tunnel", "layer", "lanes", "oneway", "width", "maxspeed", "motorroad", "service", "toll", "sidewalk", "cycleway", "surface")
 RAIL_TAGS = ("railway", "bridge", "tunnel", "layer", "usage", "service", "gauge", "electrified")
 WATER_TAGS = ("natural", "water", "waterway", "landuse", "layer", "tunnel", "intermittent", "salt")
 WATERLINE_TAGS = ("waterway", "width", "tunnel", "layer", "intermittent")
-LAND_TAGS = ("landuse", "natural", "leisure", "amenity", "place", "boundary", "power", "man_made", "tourism", "highway", "layer", "leaf_type", "protect_class")
+LAND_TAGS = ("landuse", "natural", "leisure", "amenity", "place", "boundary", "power", "man_made", "tourism", "highway", "layer", "leaf_type", "protect_class",
+             "aeroway", "ref")
+AEROWAY_TAGS = ("aeroway", "ref", "width", "surface", "name")
 
 ROAD_KINDS = {"motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "pedestrian", "service",
               "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link", "track", "footway", "path", "cycleway", "steps", "road"}
@@ -141,6 +144,8 @@ class Layers:
         self.furniture = []     # points: street furniture the map has real nodes for (signals, crossings, benches, POIs)
         self.brands = []        # points: the chain-brand shops the table in brands.py knows (pixelcity.brands)
         self.facilities = []    # points and polygons: the structures the page builds models for (osm_extract.FACILITY_KINDS)
+        self.aeroway_lines = []  # lines: runways and taxiways mapped as centrelines (the airport's measures, pixelcity.airport)
+        self.aeroway_points = []  # points: aeroway gates, control towers and beacons the map has real nodes for
         self.meta = {}
 
     def save(self, path):
@@ -303,6 +308,8 @@ class Extractor(osmium.SimpleHandler):
         found = facility(tags)
         if found:
             self.layers.facilities.append((Point(x, y), pick(tags, tuple(FACILITY_KINDS) + ("name", "name:en"))))
+        if tags.get("aeroway") in ("gate", "control_tower", "beacon"):
+            self.layers.aeroway_points.append((Point(x, y), pick(tags, AEROWAY_TAGS)))
         found = place_kind(tags)
         if not found:
             return
@@ -313,7 +320,7 @@ class Extractor(osmium.SimpleHandler):
     def way(self, w):
         self.seen["way"] += 1
         tags = w.tags
-        if not len(tags) or not any(k in tags for k in ("highway", "railway", "waterway")):
+        if not len(tags) or not any(k in tags for k in ("highway", "railway", "waterway", "aeroway")):
             return
         try:
             geom = self._to_world(shapely.from_wkb(self.wkb.create_linestring(w)))
@@ -325,6 +332,8 @@ class Extractor(osmium.SimpleHandler):
         L = self.layers
         if tags.get("highway") in ROAD_KINDS and tags.get("area") != "yes":
             L.roads.append((geom, pick(tags, ROAD_TAGS)))
+        elif tags.get("aeroway") in ("runway", "taxiway", "jetway", "stopline", "road_dropoff", "road_pickup"):
+            L.aeroway_lines.append((geom, pick(tags, AEROWAY_TAGS)))
         elif tags.get("railway") in RAIL_KINDS:
             L.rail.append((geom, pick(tags, RAIL_TAGS)))
         elif tags.get("waterway") in WATERLINE_KINDS:
@@ -422,7 +431,7 @@ if __name__ == "__main__":
     layers = extract(c, src)
     out = c.work / "osm.pkl"
     layers.save(out)
-    for name in ("buildings", "roads", "road_areas", "rail", "water", "water_lines", "land", "places"):
+    for name in ("buildings", "roads", "road_areas", "rail", "water", "water_lines", "land", "places", "aeroway_lines", "aeroway_points"):
         print(f"{name:<12} {len(getattr(layers, name)):>8}")
     print(f"{'brands':<12} {len(layers.brands):>8}")
     print("->", out, f"{out.stat().st_size / 1048576:.0f} MB")

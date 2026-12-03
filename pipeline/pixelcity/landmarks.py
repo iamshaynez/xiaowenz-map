@@ -242,9 +242,11 @@ def build(c, log=print):
         rows.append(entry(c, osm, row["group"], row))
     for row, said in zip(rows, table["landmarks"], strict=True):
         gen = said.get("gen")
-        if gen:                                  # a plan measured from the map (the palace and the square)
+        if gen:                                  # a plan measured from the map (the palace, the square, the airports)
+            from . import airport as airport_plan
             from . import palace
-            getattr(palace, f"plan_{gen}")(c, osm, row, said, log=log)
+            module = {"palace": palace, "square": palace, "airport": airport_plan}[gen]
+            getattr(module, f"plan_{gen}")(c, osm, row, said, log=log)
     counters = {}                                   # ids: the group's number, then the order within it
     for row, said in zip(rows, table["landmarks"], strict=True):
         counters[row["group"]] = counters.get(row["group"], 0) + 1
@@ -266,7 +268,7 @@ def build(c, log=print):
 def forApp(c, row):
     """A landmark as the app loads it: on the map's metres, with what places and builds it and nothing else."""
     x, y = c.project(row["lon"], row["lat"])
-    item = {key: row[key] for key in ("id", "title", "group", "note", "view", "angle", "kit", "clear", "clearSpan", "hidden") if key in row}
+    item = {key: row[key] for key in ("id", "title", "group", "note", "view", "angle", "kit", "clear", "clearSpan", "hidden", "plan") if key in row}
     item.update(x=float(x), y=float(y), parts=[forApp(c, {**part, "id": "", "group": row["group"]}) for part in row.get("parts", [])])
     return item
 

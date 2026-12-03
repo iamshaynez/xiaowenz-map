@@ -1544,3 +1544,117 @@ export function hachiko(c, { height = 1.7 }) {
   k.box(bronze, 0, -0.26, 0.55, 0.2, 0.3, 0.45);                             // 前腿
   return k;
 }
+
+// ---- 机场 ---------------------------------------------------------------------------------------------
+
+// a polygon's roof as triangles: ears clipped off the ring one by one (a fan folds over a concave
+// outline and covers half the county). -> triples of ring indices
+function capTriangles(ring) {
+  const cross = (A, B, C) => (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]);   // of three points
+  const inside = (P, A, B, C) => {
+    const s1 = cross(A, B, P), s2 = cross(B, C, P), s3 = cross(C, A, P);
+    return (s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0);
+  };
+  let area = 0;                                                  // the ring's own winding decides which ears are convex
+  for (let i = 0; i < ring.length; i++) {
+    const [x0, y0] = ring[i], [x1, y1] = ring[(i + 1) % ring.length];
+    area += x0 * y1 - x1 * y0;
+  }
+  const convex = area < 0 ? s => s < 0 : s => s > 0;
+  const idx = [...ring.keys()];
+  const tris = [];
+  for (let guard = 0; idx.length > 3 && guard < 4 * ring.length + 40; guard++) {
+    let clipped = false;
+    for (let i = 0; i < idx.length; i++) {
+      const n = idx.length;
+      const a = idx[(i + n - 1) % n], b = idx[i], c = idx[(i + 1) % n];
+      if (!convex(cross(ring[a], ring[b], ring[c]))) continue;
+      if (idx.some(p => p !== a && p !== b && p !== c && inside(ring[p], ring[a], ring[b], ring[c]))) continue;
+      tris.push([a, b, c]);
+      idx.splice(i, 1);
+      clipped = true;
+      break;
+    }
+    if (!clipped) break;                                        // degenerate: what is left goes as a fan
+  }
+  for (let i = 1; i + 1 < idx.length; i++) tris.push([idx[0], idx[i], idx[i + 1]]);
+  return tris;
+}
+
+// A terminal, extruded from the outline the map gives it (the row's kit carries the local corners): its
+// walls are a great glass hall's, its roof a flat cap with a fascia band — or, where the roof says
+// "wave", slender transverse ribs that stand for the wave ridges — and, along its long sides, the
+// fingers of the jetways reaching out to the aircraft stands.
+export function airportTerminal(c, { height = 24, outline, roof = 'flat', width = 100, depth = 40, fingers = true }) {
+  const k = new Kit();
+  const wall = k.part(c.cream, c.roof, 5), glass = k.part(c.glass, c.glass, 5), roofPart = k.part(c.roof, c.roof), white = k.part(c.white, c.white), steel = k.part(c.silver, c.silver);
+  const ring = outline && outline.length >= 3 ? outline : [[-width / 2, -depth / 2], [width / 2, -depth / 2], [width / 2, depth / 2], [-width / 2, depth / 2]];
+  let area = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const [x0, y0] = ring[i], [x1, y1] = ring[(i + 1) % ring.length];
+    area += x0 * y1 - x1 * y0;
+  }
+  const ccw = area > 0;
+  for (let i = 0; i < ring.length; i++) {
+    const [x0, y0] = ring[i], [x1, y1] = ring[(i + 1) % ring.length];
+    const dx = x1 - x0, dy = y1 - y0, length = Math.hypot(dx, dy) || 1;
+    const nx = (ccw ? dy : -dy) / length, ny = (ccw ? -dx : dx) / length;   // outward for the ring's own winding
+    k.quad(wall, [[x0, y0, 0], [x1, y1, 0], [x1, y1, height], [x0, y0, height]], nx, ny);
+    k.quad(glass, [[x0, y0, height * 0.62], [x1, y1, height * 0.62], [x1, y1, height * 0.8], [x0, y0, height * 0.8]], nx, ny);   // the hall's glass band
+  }
+  for (const [a, b, d] of capTriangles(ring)) {                              // the roof, cut into ears
+    const [ax, ay] = ring[a], [bx, by] = ring[b], [cx, cy] = ring[d];
+    k.tri(roofPart, [ax, ay, height], [bx, by, height], [cx, cy, height], 0, 0);
+  }
+  const fascia = 1.4;
+  for (let i = 0; i < ring.length; i++) {                                    // a band around the eave, a shade proud
+    const [x0, y0] = ring[i], [x1, y1] = ring[(i + 1) % ring.length];
+    const dx = x1 - x0, dy = y1 - y0, length = Math.hypot(dx, dy) || 1;
+    const nx = (ccw ? dy : -dy) / length, ny = (ccw ? -dx : dx) / length;
+    const ox = nx * 0.7, oy = ny * 0.7;
+    k.quad(white, [[x0 + ox, y0 + oy, height - fascia], [x1 + ox, y1 + oy, height - fascia], [x1 + ox, y1 + oy, height], [x0 + ox, y0 + oy, height]], nx, ny);
+  }
+  if (roof === 'wave') {                                                     // the wave roof: slender transverse ribs
+    const xs = ring.map(p => p[0]), ys = ring.map(p => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    for (let x = x0 + 16; x < x1 - 10; x += 30) k.box(white, x, (y0 + y1) / 2, height + 0.4, 2.2, Math.min(y1 - y0, depth) * 0.92, 1.5);
+  }
+  if (fingers && width > 150) {                                              // the jetways, out to the stands
+    const count = Math.min(24, Math.floor((width - 40) / 64));
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < count; i++) {
+        const x = -width / 2 + 34 + i * 64, y = side * (depth / 2 + 6);
+        k.box(glass, x, y, 4.2, 12, 2.6, 3.0);                               // the finger's tube
+        k.box(steel, x, y + side * 5, 0, 1.1, 1.1, 4.2);                     // its post
+        k.box(steel, x, y, 0, 2.2, 2.2, 1.4);                                // the root on the wall
+      }
+    }
+  }
+  return k;
+}
+
+// A control tower, where the map points one out: a shaft in three tapering tiers, the glass cab at the
+// top, a cap and a small mast over it.
+export function airportTower(c, { height = 42, width = 12 }) {
+  const k = new Kit();
+  const shaft = k.part(c.cream, c.cream, 5), cab = k.part(c.glass, c.roof, 5), white = k.part(c.white, c.white), steel = k.part(c.silver, c.silver);
+  const top = height;
+  k.box(shaft, 0, 0, 0, width * 1.7, width * 1.7, 4);                        // the base block
+  let z = 4, w = width;
+  const tiers = 3, each = (top - 12 - 4) / tiers;
+  for (let i = 0; i < tiers; i++) {
+    const next = width * (1 - 0.18 * (i + 1));
+    k.prism(shaft, 0, 0, z, z + each, w / Math.SQRT2, 4, Math.PI / 4);
+    z += each;
+    w = next;
+  }
+  k.prism(white, 0, 0, z, z + 1.2, w / Math.SQRT2 * 1.25, 4, Math.PI / 4);   // the machine band under the cab
+  z += 1.2;
+  k.prism(cab, 0, 0, z, z + 5.5, w / Math.SQRT2 * 1.6, 4, Math.PI / 4);      // the glass cab, wider than the shaft
+  z += 5.5;
+  k.prism(white, 0, 0, z, z + 1.0, w / Math.SQRT2 * 1.9, 4, Math.PI / 4);    // the cap, wider still
+  z += 1.0;
+  k.prism(steel, 0, 0, z, z + 3.5, 0.35, 6);                                 // the mast
+  k.cap(steel, 0, 0, z + 3.5, 0.35, 6);
+  return k;
+}
