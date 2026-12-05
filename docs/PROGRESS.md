@@ -274,3 +274,13 @@
 - [x] `view.pitch` 取景俯角机制（D108）用到涩谷/圣帕特里克/克莱斯勒/熨斗/东京站
 - [x] dj 重烘（1786 瓦，196 栋让位）、landmark-views 全绿（晴空树 63%、涩谷 97%、东京站 95%）、目检 out/scratch
 - [x] 已发布：dj release a1d8cfe4bfd6（复用 582 个未变瓦片）、页面 749775d9，verify 全过
+
+## 首页与城页的 SEO、分享图（2026-12-05，你说"分享的时候要有好看的图"）
+
+- [x] 页面本来只有一个 index.html（SPA 回落），搜索与分享却认各地址自己的 `<head>`：`tools/deploy/pages.mjs`（npm run pages）照首页手写的样板，按 `tools/deploy/seo.json` 里的文案给六城各生成 `app/<id>/index.html`——正文与首页一字不差，头部换成那一城的标题、描述、canonical（`/hz/`）与 og:*。首页的标题、描述若与 seo.json 对不上，生成器会停
+- [x] 分享图（OG image，1200×630）用各城自己的渲染拼的：`tools/review/og.cjs`（npm run og）按 seo.json 的 picks 飞到地标，先照页面调好的取景、再换"稍立一点、推近一点"的肖像姿态（place() 同一个公式，个别选片在 PICK_ZOOM 表里再推），定格到 out/og/shots/，然后在 og.html 的版式里拼成 app/og/<id>.png——纸白、墨字、一枚红点，实拍挂着注记纸片，和站点同一张纸同一支墨；首页那张是地球转到东经 122° 的正面（`spin`/`tilt` 把手），红点是页面本来就有的
+- [x] 各城选片（口味项记在 REVIEW-QUEUE 98）：hz 雷峰塔·城隍阁·奥体中心｜sh 东方明珠·外白渡桥·武康大楼｜bj 故宫·祈年殿·国家大剧院｜cd 宽窄巷子·崇丽阁·九眼桥｜dj 东京塔·彩虹大桥·东京站｜ny 自由女神·布鲁克林大桥·中央公园；每城六个候选都烘在 out/og/shots/，改 seo.json 的顺序即可换
+- [x] serve.mjs 的城地址（/hz、/hz/）优先认 app/<id>/index.html，本地与线上（Workers 的 auto-trailing-slash）一致；未知路径仍回落首页。app/robots.txt 与 app/sitemap.xml（首页 + 六城，canonical 带斜杠）
+- [x] 冒烟：/hz、/dj/、/nope、/og/*.png、robots、sitemap、数据端口全对；浏览器引导 /、/hz、/dj/ 零报错；npm test 142 项全绿
+- [x] 已发布（2026-12-05）：页面 Worker 版本 73474d6a（16 个新文件：六城 index.html、七张 og、robots、sitemap、首页头部），线上 /hz 307 到 /hz/、各地址的 title/canonical/og:image 与 og 图字节都对，published.cjs 对着线上全绿（"像素杭州 · 主城区"、release、瓦片、零报错）
+

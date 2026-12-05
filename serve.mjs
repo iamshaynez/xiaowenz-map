@@ -16,6 +16,7 @@ import { CITIES, MANIFEST, ROOT, STAMP, TYPES, definition, filesOf, ids, shown }
 const PORT = Number(process.env.PORT) || 5300, HOST = process.env.HOST || '127.0.0.1';
 const DATA_PORT = Number(process.env.DATA_PORT) || PORT + 100;
 const APP = join(ROOT, 'app'), BAKED = join(ROOT, 'data', 'baked');
+const CITY_IDS = ids(ROOT);
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': TYPES['.json'], '.png': 'image/png', '.jpg': 'image/jpeg',
@@ -67,6 +68,11 @@ createServer(async (req, res) => {
   // app/ is the root of the site; the rest of the repository is there by its path for the tests' own pages
   let file = pathname === '/' ? join(APP, 'index.html') : await fileAt(under(APP)) || await fileAt(under(ROOT));
   if (file && !inside(ROOT, file)) file = null;
+  // a city's address (/hz, /hz/) has a page of its own now -- app/<id>/index.html, the body of the one page
+  // with the head that names the city (tools/deploy/pages.mjs writes it); online, Workers' auto-trailing-slash
+  // serves the same file. Any other address that names no file falls back to the plain page
+  const cityAddress = !extname(pathname) && pathname.match(/^\/([A-Za-z0-9_-]+)\/?$/);
+  if (!file && cityAddress && CITY_IDS.includes(cityAddress[1])) file = await fileAt(join(APP, cityAddress[1], 'index.html'));
   if (!file && inside(ROOT, under(ROOT)) && (asked(req) || !extname(pathname))) file = join(APP, 'index.html');     // a city's address (/hz): one page, and the address says which city
   try {
     send(res, 200, await readFile(file), types[extname(file)] || 'application/octet-stream', { 'cache-control': 'no-store' });

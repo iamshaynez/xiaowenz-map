@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>拼一张分享图</title>
+<style>
+  /* 分享图（OG image）的版式，tools/review/og.cjs 把它截成 1200x630。和站点同一张纸、同一支墨：
+     纸白、墨字、一枚红点（球上城点的样子），实拍的地标挂着注记纸片（城里 #note 的样子）。 */
+  :root { --ink: #1c1b19; --muted: #8b877f; --paper: #fff; --a: #b5392b; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; background: var(--paper); color: var(--ink);
+               font: 13px/1.45 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; }
+  #card { position: absolute; inset: 0; padding: 40px 48px 46px; }
+  .kicker { position: absolute; top: 42px; left: 48px; font-size: 12px; font-weight: 600; letter-spacing: .08em; }
+  .kicker i { display: inline-block; width: 7px; height: 7px; background: var(--a); transform: rotate(45deg);
+              margin-right: 10px; }
+  .switch { position: absolute; top: 43px; right: 48px; font-size: 10px; letter-spacing: .14em; color: var(--muted); }
+  .switch b { color: var(--ink); font-weight: 600; }
+  .cols { position: absolute; left: 48px; right: 48px; top: 88px; bottom: 52px;
+          display: grid; grid-template-columns: 244px 552px 252px; gap: 26px; }
+
+  /* 左列：题字 */
+  .say { display: flex; flex-direction: column; padding-top: 14px; }
+  .say h1 { font-size: 32px; font-weight: 600; letter-spacing: .06em; line-height: 1.3; }
+  .say .en { margin-top: 10px; font-size: 11px; letter-spacing: .42em; color: var(--muted); text-transform: uppercase; }
+  .say .sub { margin-top: 8px; font-size: 12px; letter-spacing: .18em; color: var(--ink); }
+  .say .rule { width: 26px; height: 2px; background: var(--a); margin-top: 24px; }
+  .say p { margin-top: 18px; font-size: 10.5px; line-height: 2; color: var(--muted); }
+  .say .cities { margin-top: 14px; display: flex; flex-direction: column; gap: 7px; }
+  .say .cities span { font-size: 12px; letter-spacing: .1em; }
+  .say .cities i { display: inline-block; width: 6px; height: 6px; background: var(--a); transform: rotate(45deg);
+                   margin-right: 10px; }
+  .say .url { margin-top: auto; font-size: 10.5px; letter-spacing: .06em; color: var(--muted); }
+
+  /* 中列与右列：实拍。pixelated 保住像素；注记纸片是城里 #note 的样子 */
+  .hero { position: relative; }
+  .side { display: grid; grid-template-rows: 1fr 1fr; gap: 18px; }
+  figure { position: relative; margin: 0; min-height: 0; }
+  figure img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; display: block; }
+  figure .tag { position: absolute; left: 0; bottom: 0; background: rgba(255, 255, 255, 0.92);
+                padding: 4px 9px 5px; font-size: 10px; letter-spacing: .04em; }
+  figure .tag span { color: var(--muted); margin-left: 7px; }
+</style>
+</head>
+<body>
+<div id="card">
+  <div class="kicker"><i></i>像素城市</div>
+  <div class="switch" id="switch"></div>
+  <div class="cols">
+    <div class="say">
+      <h1 id="title"></h1>
+      <div class="en" id="en"></div>
+      <div class="sub" id="sub" hidden></div>
+      <div class="rule"></div>
+      <p id="say"></p>
+      <div class="cities" id="cities" hidden></div>
+      <div class="url">city.xiaowenz.com</div>
+    </div>
+    <figure class="hero"><img id="hero" alt=""><div class="tag" id="hero-tag" hidden></div></figure>
+    <div class="side">
+      <figure><img id="side-a" alt=""><div class="tag" id="side-a-tag"></div></figure>
+      <figure><img id="side-b" alt=""><div class="tag" id="side-b-tag"></div></figure>
+    </div>
+  </div>
+</div>
+<script type="module">
+  const $ = id => document.getElementById(id);
+  const seo = await fetch('/tools/deploy/seo.json').then(r => r.json());
+  const shot = name => `/out/og/shots/${name}.png`;
+  const asked = new URLSearchParams(location.search).get('city');
+  const ready = () => {
+    document.body.dataset.ready = '1';
+  };
+  if (asked === 'home') {
+    // 首页：地球做主图，两栏放两座城的实拍（东与西各一），名录照首页自己的样子
+    $('title').textContent = '一颗星球，几座城';
+    $('title').style.fontSize = '24px';
+    $('en').textContent = 'Pixel Cities';
+    $('say').textContent = seo.home.description;
+    const list = $('cities');
+    list.hidden = false;
+    for (const [id, city] of Object.entries(seo.cities)) {
+      const line = document.createElement('span');
+      line.innerHTML = '<i></i>';
+      line.append(city.title.replace('像素', '').split(' · ')[0]);
+      list.append(line);
+    }
+    $('hero').src = shot('home');
+    $('side-a').src = shot('hz-0');
+    $('side-a-tag').textContent = seo.cities.hz.picks[0].label;
+    $('side-b').src = shot('ny-0');
+    $('side-b-tag').textContent = seo.cities.ny.picks[0].label;
+    $('switch').textContent = `已上线 ${Object.keys(seo.cities).length} 座城`;
+  } else {
+    const city = seo.cities[asked];
+    const meta = await fetch(`/cities/${asked}/city.json`).then(r => r.json());
+    const [name, where] = city.title.split(' · ');
+    $('title').textContent = name;
+    $('en').textContent = meta.en;
+    if (where) { $('sub').hidden = false; $('sub').textContent = where; }
+    $('say').textContent = city.description;
+    const picks = city.picks.slice(0, 3);
+    $('hero').src = shot(`${asked}-0`);
+    $('hero-tag').hidden = false;
+    $('hero-tag').innerHTML = '';
+    $('hero-tag').append(picks[0].label);
+    const from = document.createElement('span');
+    from.textContent = where || meta.subtitle;
+    $('hero-tag').append(from);
+    $('side-a').src = shot(`${asked}-1`);
+    $('side-a-tag').textContent = picks[1].label;
+    $('side-b').src = shot(`${asked}-2`);
+    $('side-b-tag').textContent = picks[2].label;
+    $('switch').innerHTML = Object.keys(seo.cities).map(id =>
+      id === asked ? `<b>${seo.cities[id].title.split(' · ')[0].replace('像素', '')}</b>` : seo.cities[id].title.split(' · ')[0].replace('像素', '')
+    ).join(' · ');
+  }
+  await Promise.all([...document.images].map(img => img.decode().catch(() => {})));   // 缺了哪张实拍，版面上看得出来
+  ready();
+</script>
+</body>
+</html>

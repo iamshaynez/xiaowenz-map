@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 首页和六座城。城市页面的 canonical 是带斜杠的 /hz/（线上 Workers 的 auto-trailing-slash 把 /hz 送过去）；
+     pages.mjs 或一场新烘焙之后，lastmod 顺手改。 -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://city.xiaowenz.com/</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://city.xiaowenz.com/hz/</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://city.xiaowenz.com/sh/</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://city.xiaowenz.com/bj/</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://city.xiaowenz.com/cd/</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://city.xiaowenz.com/dj/</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://city.xiaowenz.com/ny/</loc><lastmod>2026-12-05</lastmod></url>
+</urlset>

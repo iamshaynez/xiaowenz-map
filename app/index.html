@@ -3,7 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>像素城市</title>
+<!-- 搜索与分享。首页这一份是手写的；每个城市页面（app/<id>/index.html）由 tools/deploy/pages.mjs 照这里的
+     样子生成（npm run pages），标题、描述与选片都在 tools/deploy/seo.json，OG 图由 tools/review/og.cjs 烘在 app/og/。
+     城页的地址线上是 /hz/（/hz 会 307 过去），所以 canonical 带 "/"。 -->
+<title>像素城市 — 可以走进去的六座像素之城</title>
+<meta name="description" content="一座城是一座悬在白纸上的立体像素模型：可以转、可以放大、可以走进去。杭州、上海、北京、成都、东京、纽约，每一栋建筑、每一片水、每一条路都来自开放数据。">
+<link rel="canonical" href="https://city.xiaowenz.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="像素城市">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="像素城市 — 可以走进去的六座像素之城">
+<meta property="og:description" content="一座城是一座悬在白纸上的立体像素模型：可以转、可以放大、可以走进去。杭州、上海、北京、成都、东京、纽约，每一栋建筑、每一片水、每一条路都来自开放数据。">
+<meta property="og:url" content="https://city.xiaowenz.com/">
+<meta property="og:image" content="https://city.xiaowenz.com/og/home.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:,">
 <style>
   :root { --ink: #1c1b19; --muted: #8b877f; --paper: #fff; --a: #b5392b; }

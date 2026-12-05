@@ -7,6 +7,8 @@
   "scripts": {
     "start": "node serve.mjs",
     "build": ".venv/bin/python -I -m pixelcity.build_all --city hz",
+    "pages": "node tools/deploy/pages.mjs",
+    "og": "NODE_PATH=\"$(npm root -g)\" node tools/review/og.cjs",
     "publish": "node tools/deploy/publish.mjs",
     "deploy": "node tools/deploy/deploy.mjs",
     "verify": "node tools/deploy/verify.mjs",
